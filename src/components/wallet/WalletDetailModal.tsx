@@ -1,0 +1,766 @@
+"use client";
+
+import * as React from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  ChevronDown,
+  DollarSign,
+  FileText,
+  Pencil,
+  Plus,
+  Shield,
+  Trash2,
+} from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
+import { WalletCard } from "@/components/wallet/WalletCard";
+import { CalculationBreakdown } from "@/components/dashboard/CalculationBreakdown";
+import { BudgetFormModal } from "@/components/budgets/BudgetFormModal";
+import { ExpenseFormModal } from "@/components/expenses/ExpenseFormModal";
+import { RecordActualModal } from "@/components/expenses/RecordActualModal";
+import { TransactionFormModal } from "@/components/transactions/TransactionFormModal";
+import { MonthlyReportModal } from "@/components/reports/MonthlyReportModal";
+import { useDailywiseData } from "@/hooks/useDailywiseData";
+import { useToast } from "@/components/providers/AppProviders";
+import { deleteExpense, deleteTransaction } from "@/lib/db";
+import { formatMoney } from "@/lib/currency";
+import { formatShortDate, getTodayISO } from "@/lib/date";
+import { getRemainingOccurrences } from "@/features/calculations/engine";
+import type {
+  Expense,
+  ScenarioKey,
+  Transaction,
+  TransactionCategory,
+  TransactionType,
+} from "@/types/domain";
+import { cn } from "@/lib/utils";
+
+type PeriodPreset = "all" | "this_month" | "last_month" | "this_year" | "custom";
+
+interface WalletDetailModalProps {
+  budgetId: string | null;
+  onClose: () => void;
+}
+
+const SCENARIO_CARDS: { key: ScenarioKey; title: string; tag: string }[] = [
+  { key: "low", title: "Low", tag: "Optimistic" },
+  { key: "medium", title: "Expected", tag: "Balanced" },
+  { key: "high", title: "High", tag: "Safe" },
+];
+
+function getMonthRange(offsetMonths: number, todayISO: string): { from: string; to: string } {
+  const [y, m] = todayISO.split("-").map(Number);
+  const start = new Date(Date.UTC(y, m - 1 + offsetMonths, 1));
+  const end = new Date(Date.UTC(y, m + offsetMonths, 0));
+  const iso = (d: Date) =>
+    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(
+      d.getUTCDate()
+    ).padStart(2, "0")}`;
+  return { from: iso(start), to: iso(end) };
+}
+
+export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps) {
+  const { showToast } = useToast();
+  const { budgets, budgetsById, expenses, transactions, settings, calculationsById } =
+    useDailywiseData();
+
+  const [period, setPeriod] = React.useState<PeriodPreset>("all");
+  const [customFrom, setCustomFrom] = React.useState("");
+  const [customTo, setCustomTo] = React.useState("");
+
+  const [txModalOpen, setTxModalOpen] = React.useState(false);
+  const [txDefaultType, setTxDefaultType] = React.useState<TransactionType>("expense");
+  const [editingTx, setEditingTx] = React.useState<Transaction | null>(null);
+
+  const [editBudgetOpen, setEditBudgetOpen] = React.useState(false);
+  const [expenseModalOpen, setExpenseModalOpen] = React.useState(false);
+  const [editingExpense, setEditingExpense] = React.useState<Expense | null>(null);
+  const [recordingExpense, setRecordingExpense] = React.useState<Expense | null>(null);
+
+  const [plannedOpen, setPlannedOpen] = React.useState(false);
+  const [planningOpen, setPlanningOpen] = React.useState(false);
+  const [reportModalOpen, setReportModalOpen] = React.useState(false);
+
+  const budget = budgetId ? budgetsById[budgetId] : undefined;
+  const calc = budgetId ? calculationsById[budgetId] : undefined;
+
+  const today = getTodayISO();
+
+  const allBudgetTxs = React.useMemo(
+    () => (budget ? transactions.filter((t) => t.budgetId === budget.id) : []),
+    [transactions, budget]
+  );
+
+  const filteredTxs = React.useMemo(() => {
+    if (period === "all") return allBudgetTxs;
+    if (period === "this_month") {
+      const { from, to } = getMonthRange(0, today);
+      return allBudgetTxs.filter((t) => t.date >= from && t.date <= to);
+    }
+    if (period === "last_month") {
+      const { from, to } = getMonthRange(-1, today);
+      return allBudgetTxs.filter((t) => t.date >= from && t.date <= to);
+    }
+    if (period === "this_year") {
+      const yearPrefix = today.slice(0, 4);
+      return allBudgetTxs.filter((t) => t.date.startsWith(yearPrefix));
+    }
+    return allBudgetTxs.filter((t) => {
+      if (customFrom && t.date < customFrom) return false;
+      if (customTo && t.date > customTo) return false;
+      return true;
+    });
+  }, [allBudgetTxs, period, today, customFrom, customTo]);
+
+  const periodStats = React.useMemo(() => {
+    let income = 0;
+    let spent = 0;
+    const catMap = new Map<TransactionCategory, number>();
+
+    for (const tx of filteredTxs) {
+      if (tx.type === "income") {
+        income += tx.amount;
+      } else {
+        spent += tx.amount;
+        catMap.set(tx.category, (catMap.get(tx.category) ?? 0) + tx.amount);
+      }
+    }
+
+    const topCategories = Array.from(catMap.entries())
+      .map(([category, amount]) => ({
+        category,
+        amount,
+        pct: spent > 0 ? Math.round((amount / spent) * 100) : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+
+    return { income, spent, net: income - spent, topCategories };
+  }, [filteredTxs]);
+
+  if (!budget || !calc) return null;
+
+  const budgetExpenses = expenses
+    .filter((e) => e.budgetId === budget.id)
+    .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
+  const pendingPlannedCount = budgetExpenses.filter((e) => getRemainingOccurrences(e) > 0).length;
+
+  const fmtPref = {
+    numberFormat: settings.preferences.numberFormat,
+    showDecimals: settings.preferences.showDecimals,
+  };
+  const fmt = (minor: number) => formatMoney(minor, budget.currency, fmtPref);
+
+  const openAddTx = (defaultType: TransactionType) => {
+    setEditingTx(null);
+    setTxDefaultType(defaultType);
+    setTxModalOpen(true);
+  };
+
+  const handleDeleteTx = async (tx: Transaction) => {
+    await deleteTransaction(tx.id);
+    showToast(`Deleted "${tx.description}"`);
+  };
+
+  const handleDeleteExpense = async (exp: Expense) => {
+    await deleteExpense(exp.id);
+    showToast(`Removed planned expense "${exp.name}"`);
+  };
+
+  return (
+    <>
+      <Modal
+        open={Boolean(budgetId)}
+        onClose={onClose}
+        title={budget.name}
+        description={`${budget.currency} personal wallet · Lifetime history`}
+        maxWidthClass="max-w-2xl"
+      >
+        <div className="space-y-6">
+          {/* Top Section: Prominent Wallet Card + Add Expense / Add Income */}
+          <div className="space-y-3.5">
+            <WalletCard
+              budget={budget}
+              calc={calc}
+              variant="detail"
+              isFront
+              fmtPref={fmtPref}
+            />
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button
+                variant="primary"
+                className="flex-1 min-w-[140px]"
+                onClick={() => openAddTx("expense")}
+              >
+                <DollarSign className="h-4 w-4" aria-hidden="true" />
+                <span>Add Expense</span>
+              </Button>
+              <Button
+                variant="secondary"
+                className="flex-1 min-w-[140px]"
+                onClick={() => openAddTx("income")}
+              >
+                <Plus className="h-4 w-4 text-[var(--success-text)]" aria-hidden="true" />
+                <span>Add Income</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setEditBudgetOpen(true)}
+                aria-label={`Edit ${budget.name} settings`}
+                title="Edit wallet settings"
+              >
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
+
+          {/* 3 Essential Lifetime Figures: Current Balance, Total Income (+), Total Expenses ($) */}
+          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface-subtle)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
+            <div className="px-4 py-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                Current Balance
+              </p>
+              <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)] truncate">
+                {fmt(calc.currentBalance)}
+              </p>
+            </div>
+            <div className="px-4 py-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] inline-flex items-center gap-1">
+                <Plus className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
+                <span>Total Income</span>
+              </p>
+              <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--success-text)] truncate">
+                +{fmt(calc.totalIncome)}
+              </p>
+            </div>
+            <div className="px-4 py-3.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] inline-flex items-center gap-1">
+                <DollarSign className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
+                <span>Total Expenses</span>
+              </p>
+              <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)] truncate">
+                {fmt(calc.actualExpenses)}
+              </p>
+            </div>
+          </div>
+
+          {calc.scenarios.high.isOverBudget && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-[14px] border border-[var(--danger)]/40 bg-[var(--danger-soft)] p-3.5 text-xs"
+            >
+              <AlertTriangle
+                className="h-4 w-4 shrink-0 text-[var(--danger-text)] mt-0.5"
+                aria-hidden="true"
+              />
+              <p className="text-[var(--text-primary)]">
+                <strong className="text-[var(--danger-text)]">
+                  Planned obligations exceed balance by {fmt(calc.scenarios.high.deficitAmount)}.
+                </strong>{" "}
+                Safe daily allowance is set to 0 until expenses are lowered or income is added.
+              </p>
+            </div>
+          )}
+
+          {/* Lifetime Date-Range Filter & Simple Financial Summary */}
+          <section aria-label="Financial summary" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Financial Summary
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setReportModalOpen(true)}
+                  className="inline-flex items-center gap-1 min-h-[34px] rounded-[9px] px-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-subtle)] transition-colors"
+                >
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>PDF</span>
+                </button>
+              </div>
+              <div
+                className="flex flex-wrap items-center gap-1.5"
+                role="tablist"
+                aria-label="Filter history by date range"
+              >
+                {(
+                  [
+                    { id: "all", label: "All Time" },
+                    { id: "this_month", label: "This Month" },
+                    { id: "last_month", label: "Last Month" },
+                    { id: "this_year", label: "This Year" },
+                    { id: "custom", label: "Custom" },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={period === item.id}
+                    onClick={() => setPeriod(item.id)}
+                    className={cn(
+                      "min-h-[34px] rounded-[10px] px-2.5 text-xs font-semibold border transition-colors",
+                      period === item.id
+                        ? "bg-[var(--text-primary)] text-[var(--surface)] border-transparent"
+                        : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {period === "custom" && (
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label htmlFor="wallet-from" className="block text-xs text-[var(--text-secondary)] mb-1">
+                    From
+                  </label>
+                  <input
+                    id="wallet-from"
+                    type="date"
+                    value={customFrom}
+                    onChange={(e) => setCustomFrom(e.target.value)}
+                    className="w-full min-h-[44px] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="wallet-to" className="block text-xs text-[var(--text-secondary)] mb-1">
+                    To
+                  </label>
+                  <input
+                    id="wallet-to"
+                    type="date"
+                    value={customTo}
+                    onChange={(e) => setCustomTo(e.target.value)}
+                    className="w-full min-h-[44px] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="text-[var(--text-secondary)]">
+                    In:{" "}
+                    <strong className="text-[var(--success-text)]">
+                      +{fmt(periodStats.income)}
+                    </strong>
+                  </span>
+                  <span className="text-[var(--text-secondary)]">
+                    Out:{" "}
+                    <strong className="text-[var(--text-primary)]">
+                      -{fmt(periodStats.spent)}
+                    </strong>
+                  </span>
+                </div>
+                <span className="text-[var(--text-secondary)]">
+                  Net:{" "}
+                  <strong
+                    className={
+                      periodStats.net >= 0
+                        ? "text-[var(--success-text)]"
+                        : "text-[var(--danger-text)]"
+                    }
+                  >
+                    {periodStats.net >= 0 ? "+" : "-"}
+                    {fmt(Math.abs(periodStats.net))}
+                  </strong>
+                </span>
+              </div>
+
+              {periodStats.topCategories.length > 0 ? (
+                <div className="space-y-2 pt-2 border-t border-[var(--border)]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+                    Where money is spent
+                  </p>
+                  <ul className="space-y-2">
+                    {periodStats.topCategories.map((cat) => (
+                      <li key={cat.category} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs tabular-nums">
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {cat.category}
+                          </span>
+                          <span className="text-[var(--text-secondary)]">
+                            <strong className="text-[var(--text-primary)]">
+                              {fmt(cat.amount)}
+                            </strong>{" "}
+                            ({cat.pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--accent)]"
+                            style={{ width: `${cat.pct}%` }}
+                          />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-secondary)] pt-1 border-t border-[var(--border)]">
+                  No spending recorded in this date range yet.
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Chronological Transaction History */}
+          <section aria-label="Transaction history" className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                Transaction History ({filteredTxs.length})
+              </h3>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Chronological · Never auto-deleted
+              </span>
+            </div>
+
+            {filteredTxs.length === 0 ? (
+              <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface-subtle)] p-6 text-center">
+                <p className="text-sm font-medium text-[var(--text-primary)]">
+                  No transactions in this period
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Add an expense or income above, or switch the filter to All Time.
+                </p>
+              </div>
+            ) : (
+              <ul className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)] overflow-hidden">
+                {filteredTxs.map((tx) => {
+                  const isIncome = tx.type === "income";
+                  return (
+                    <li
+                      key={tx.id}
+                      className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--surface-subtle)]/50 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px]",
+                            isIncome
+                              ? "bg-[var(--success-soft)] text-[var(--success-text)]"
+                              : "bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
+                          )}
+                        >
+                          {isIncome ? (
+                            <ArrowDownLeft className="h-4 w-4" />
+                          ) : (
+                            <ArrowUpRight className="h-4 w-4" />
+                          )}
+                        </span>
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                              {tx.description}
+                            </p>
+                            {tx.type === "reserve_usage" && (
+                              <span className="inline-flex items-center gap-0.5 rounded-[6px] bg-[var(--warning-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warning-text)]">
+                                <Shield className="h-2.5 w-2.5" aria-hidden="true" />
+                                Reserve
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                            {formatShortDate(tx.date)} · {tx.category}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span
+                          className={cn(
+                            "text-sm font-bold tabular-nums mr-1",
+                            isIncome
+                              ? "text-[var(--success-text)]"
+                              : "text-[var(--text-primary)]"
+                          )}
+                        >
+                          {isIncome ? "+" : "-"}
+                          {fmt(tx.amount)}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            setEditingTx(tx);
+                            setTxDefaultType(tx.type);
+                            setTxModalOpen(true);
+                          }}
+                          aria-label={`Edit ${tx.description}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteTx(tx)}
+                          aria-label={`Delete ${tx.description}`}
+                          className="text-[var(--danger-text)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Collapsible Planning Tools (Preserves Planned Expenses, Scenarios, Reserve) */}
+          <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setPlannedOpen((v) => !v)}
+                aria-expanded={plannedOpen}
+                className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--surface-subtle)]/50 transition-colors"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    Planned Expenses ({budgetExpenses.length})
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    {pendingPlannedCount} upcoming fixed & estimated bills
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 text-[var(--text-secondary)] transition-transform duration-200",
+                    plannedOpen && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {plannedOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.18 }}
+                    className="overflow-hidden border-t border-[var(--border)]"
+                  >
+                    <div className="p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs text-[var(--text-secondary)]">
+                          Reserved automatically from your safe daily allowance.
+                        </p>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => {
+                            setEditingExpense(null);
+                            setExpenseModalOpen(true);
+                          }}
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Add Planned</span>
+                        </Button>
+                      </div>
+
+                      {budgetExpenses.length === 0 ? (
+                        <p className="text-xs text-[var(--text-secondary)] py-2">
+                          No planned expenses yet.
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-[var(--border)]">
+                          {budgetExpenses.map((exp) => {
+                            const rem = getRemainingOccurrences(exp);
+                            return (
+                              <li
+                                key={exp.id}
+                                className="py-2.5 flex flex-wrap items-center justify-between gap-2"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-[var(--text-primary)]">
+                                    {exp.name}{" "}
+                                    <span className="font-normal text-[var(--text-secondary)]">
+                                      ({exp.type})
+                                    </span>
+                                  </p>
+                                  <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                                    {exp.type === "fixed"
+                                      ? fmt(exp.fixedAmount)
+                                      : `${fmt(exp.minimumAmount)} to ${fmt(exp.maximumAmount)}`}
+                                    {` · Due ${formatShortDate(exp.nextDueDate)}`}
+                                  </p>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  {rem > 0 && (
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      onClick={() => setRecordingExpense(exp)}
+                                    >
+                                      <CheckCircle2
+                                        className="h-3.5 w-3.5 text-[var(--success-text)]"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Record</span>
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => {
+                                      setEditingExpense(exp);
+                                      setExpenseModalOpen(true);
+                                    }}
+                                    aria-label={`Edit ${exp.name}`}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    onClick={() => handleDeleteExpense(exp)}
+                                    aria-label={`Delete ${exp.name}`}
+                                    className="text-[var(--danger-text)]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </Button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setPlanningOpen((v) => !v)}
+                aria-expanded={planningOpen}
+                className="w-full min-h-[48px] px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-[var(--surface-subtle)]/50 transition-colors"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">
+                    Daily Allowance, Scenarios & Reserve
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                    Safe {formatMoney(calc.safeDailyBudget, budget.currency, { showDecimals: false })} / day · {calc.reservePercentage}% reserve
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 text-[var(--text-secondary)] transition-transform duration-200",
+                    planningOpen && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {planningOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.18 }}
+                    className="overflow-hidden border-t border-[var(--border)]"
+                  >
+                    <div className="p-4 space-y-4">
+                      <div className="grid grid-cols-3 gap-2.5">
+                        {SCENARIO_CARDS.map((card) => {
+                          const sc = calc.scenarios[card.key];
+                          return (
+                            <div
+                              key={card.key}
+                              className={cn(
+                                "rounded-[12px] p-3 border",
+                                card.key === "high"
+                                  ? "bg-[var(--surface-subtle)] border-[var(--accent)]"
+                                  : "bg-[var(--surface)] border-[var(--border)]"
+                              )}
+                            >
+                              <p className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                                {card.title}
+                              </p>
+                              <p className="mt-1 text-base font-bold tabular-nums text-[var(--text-primary)]">
+                                {formatMoney(sc.dailyAllowance, budget.currency, {
+                                  showDecimals: false,
+                                })}
+                                <span className="text-[11px] font-normal text-[var(--text-secondary)]">
+                                  {" "}/ d
+                                </span>
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <CalculationBreakdown
+                        calc={calc}
+                        budgetName={budget.name}
+                        showDecimals={settings.preferences.showDecimals}
+                      />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      <TransactionFormModal
+        open={txModalOpen}
+        onClose={() => {
+          setTxModalOpen(false);
+          setEditingTx(null);
+        }}
+        budgets={budgets}
+        defaultBudgetId={budget.id}
+        defaultType={txDefaultType}
+        editingTransaction={editingTx}
+      />
+
+      <BudgetFormModal
+        open={editBudgetOpen}
+        onClose={() => setEditBudgetOpen(false)}
+        editingBudget={budget}
+      />
+
+      <ExpenseFormModal
+        open={expenseModalOpen}
+        onClose={() => {
+          setExpenseModalOpen(false);
+          setEditingExpense(null);
+        }}
+        budget={budget}
+        editingExpense={editingExpense}
+      />
+
+      <RecordActualModal
+        open={Boolean(recordingExpense)}
+        onClose={() => setRecordingExpense(null)}
+        budget={budget}
+        expense={recordingExpense}
+      />
+
+      <MonthlyReportModal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+      />
+    </>
+  );
+}

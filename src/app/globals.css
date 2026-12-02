@@ -1,26 +1,112 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface-subtle: #F1F3F7;
+  --glass-bg: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(23, 25, 30, 0.1);
+  --text-primary: #17191E;
+  --text-secondary: #59606D;
+  --text-muted: #606774;
+  --border: #E9EBEF;
+  --border-strong: #CBD1DC;
+
+  --accent: #7197D5;
+  --accent-text: #2D5CA8;
+  --accent-soft: rgba(113, 151, 213, 0.14);
+
+  --success: #6CA88B;
+  --success-text: #286B4D;
+  --success-soft: rgba(108, 168, 139, 0.14);
+
+  --warning: #E5AC65;
+  --warning-text: #8C560B;
+  --warning-soft: rgba(229, 172, 101, 0.18);
+
+  --danger: #E27F82;
+  --danger-text: #B23339;
+  --danger-soft: rgba(226, 127, 130, 0.16);
+
+  --shadow-card: 0 1px 2px rgba(23, 25, 30, 0.04), 0 8px 24px -12px rgba(23, 25, 30, 0.08);
+  --shadow-elevated: 0 4px 16px -4px rgba(23, 25, 30, 0.08), 0 16px 36px -12px rgba(23, 25, 30, 0.1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background-color: var(--bg);
+    color: var(--text-primary);
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  /* Interactive pointer affordance */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* Visible keyboard focus ring */
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Frosted glass reserved strictly for top bar and mobile bottom nav */
+.glass-chrome {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-color: var(--glass-border);
+}
+
+.surface-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+}
+
+.surface-card-elevated {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

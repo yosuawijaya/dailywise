@@ -1,0 +1,24 @@
+{
+  "name": "Dailywise",
+  "short_name": "Dailywise",
+  "description": "Local-first personal budgeting companion that calculates your safe daily spending allowance even when expenses are uncertain.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8FA",
+  "theme_color": "#17191E",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

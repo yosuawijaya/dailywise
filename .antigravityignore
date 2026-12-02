@@ -1,0 +1,18 @@
+# Files AI agents should not index or read (token hygiene).
+# Note: .agents/ and docs/ are intentionally NOT ignored — they hold project skills and context.
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel/
+package-lock.json
+*.tsbuildinfo
+next-env.d.ts
+public/icons/
+*.png
+*.ico
+*.svg
+*.zip
+.DS_Store
+.env*
