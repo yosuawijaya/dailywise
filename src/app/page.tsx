@@ -136,7 +136,7 @@ export default function WalletHomePage() {
               type="button"
               disabled={demoBusy}
               onClick={handleResetDemo}
-              className="inline-flex items-center gap-1 min-h-[32px] rounded-[8px] px-2 font-semibold text-[var(--text-primary)] hover:bg-white/60 transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] rounded-[8px] px-2.5 font-semibold text-[var(--text-primary)] hover:bg-white/60 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset</span>
@@ -145,7 +145,7 @@ export default function WalletHomePage() {
               type="button"
               disabled={demoBusy}
               onClick={handleClearDemo}
-              className="inline-flex items-center gap-1 min-h-[32px] rounded-[8px] px-2 font-semibold text-[var(--danger-text)] hover:bg-white/60 transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] rounded-[8px] px-2.5 font-semibold text-[var(--danger-text)] hover:bg-white/60 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Remove</span>

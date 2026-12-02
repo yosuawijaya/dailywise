@@ -278,7 +278,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                 <button
                   type="button"
                   onClick={() => setReportModalOpen(true)}
-                  className="inline-flex items-center gap-1 min-h-[34px] rounded-[9px] px-2 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-subtle)] transition-colors"
+                  className="inline-flex items-center gap-1 min-h-[44px] rounded-[9px] px-2.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-subtle)] transition-colors"
                 >
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>PDF</span>

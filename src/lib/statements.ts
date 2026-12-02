@@ -170,7 +170,7 @@ export function buildFinancialStatements(params: {
 
       if (calc.currentBalance >= 0) {
         assetLines.push({
-          label: `Cash — ${b.name}`,
+          label: `Cash: ${b.name}`,
           amount: calc.currentBalance,
         });
         totalAssets += calc.currentBalance;

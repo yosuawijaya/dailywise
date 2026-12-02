@@ -56,10 +56,10 @@ export default function InsightsPage() {
           description="Once you have a budget and recorded spending, Insights will summarize your category breakdown and estimated vs actual accuracy."
           action={
             <Link
-              href="/budgets"
+              href="/"
               className="inline-flex items-center justify-center min-h-[44px] rounded-[14px] bg-[var(--text-primary)] text-[var(--surface)] px-5 text-sm font-semibold"
             >
-              Go to My Budgets
+              Go to Wallet
             </Link>
           }
         />
@@ -158,7 +158,7 @@ export default function InsightsPage() {
             {calc.utilizationPercentage}%
           </p>
           <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
-            {fmt(calc.actualExpenses)} spent of {fmt(calc.initialBudget)}
+            {fmt(calc.actualExpenses)} spent of {fmt(calc.initialBudget + calc.totalIncome)}
           </p>
         </div>
 
@@ -316,7 +316,7 @@ export default function InsightsPage() {
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="border-b border-[var(--border)] text-xs font-semibold text-[var(--text-secondary)]">
+                <tr className="border-b border-[var(--border)] text-xs font-semibold text-[var(--text-secondary)] whitespace-nowrap">
                   <th className="py-2.5 pr-4">Expense</th>
                   <th className="py-2.5 px-3">Progress</th>
                   <th className="py-2.5 px-3 text-right">Expected (to date)</th>
@@ -324,7 +324,7 @@ export default function InsightsPage() {
                   <th className="py-2.5 pl-3 text-right">Difference</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border)] tabular-nums">
+              <tbody className="divide-y divide-[var(--border)] tabular-nums whitespace-nowrap">
                 {estVsActual.map((row) => (
                   <tr key={row.id}>
                     <td className="py-3 pr-4 font-semibold text-[var(--text-primary)]">{row.name}</td>

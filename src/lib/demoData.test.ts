@@ -66,7 +66,7 @@ describe("Presentation Demo Data (Isolated & Reversible)", () => {
     expect(jpyCalc.actualExpenses).toBe(11000);
     expect(jpyCalc.currentBalance).toBe(139000);
 
-    // 3. Remove demo data — real user data must remain 100% intact
+    // 3. Remove demo data; real user data must remain 100% intact
     await clearDemoData();
 
     const remainingBudgets = await db.budgets.toArray();

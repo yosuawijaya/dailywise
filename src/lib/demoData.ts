@@ -117,7 +117,7 @@ export function buildDemoDataset(): {
   ];
 
   const transactions: Transaction[] = [
-    // --- Personal Wallet (USD) — Income ---
+    // Personal Wallet (USD) income
     {
       id: "demo-tx-inc-dec-salary",
       budgetId: personalWallet.id,
@@ -167,7 +167,7 @@ export function buildDemoDataset(): {
       updatedAt: "2025-12-15T10:00:00.000Z",
     },
 
-    // --- Personal Wallet (USD) — Expenses ---
+    // Personal Wallet (USD) expenses
     {
       id: "demo-tx-exp-dec-groceries",
       budgetId: personalWallet.id,

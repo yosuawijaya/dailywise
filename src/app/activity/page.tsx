@@ -18,6 +18,7 @@ import { buildTransactionsCsv } from "@/lib/backup";
 import { formatMoney, getMinorUnitFactor } from "@/lib/currency";
 import { formatDisplayDate, getTodayISO } from "@/lib/date";
 import {
+  INCOME_CATEGORIES,
   TRANSACTION_CATEGORIES,
   type Transaction,
   type TransactionCategory,
@@ -211,7 +212,9 @@ export default function ActivityPage() {
               onChange={(val) => setCategoryFilter(val)}
               options={[
                 { value: "all", label: "All Categories" },
-                ...TRANSACTION_CATEGORIES.map((cat) => ({
+                ...Array.from(
+                  new Set<TransactionCategory>([...TRANSACTION_CATEGORIES, ...INCOME_CATEGORIES])
+                ).map((cat) => ({
                   value: cat,
                   label: cat,
                 })),
@@ -230,7 +233,8 @@ export default function ActivityPage() {
               onChange={(val) => setTypeFilter(val)}
               options={[
                 { value: "all", label: "All Types" },
-                { value: "expense", label: "Regular Expense" },
+                { value: "expense", label: "Expense" },
+                { value: "income", label: "Income (+)" },
                 { value: "reserve_usage", label: "Reserve Usage" },
               ]}
             />
@@ -327,6 +331,11 @@ export default function ActivityPage() {
                       <span className="rounded-[8px] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
                         {tx.category}
                       </span>
+                      {tx.type === "income" && (
+                        <span className="inline-flex items-center rounded-[8px] bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success-text)]">
+                          Income
+                        </span>
+                      )}
                       {tx.type === "reserve_usage" && (
                         <span className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]">
                           <Shield className="h-3 w-3" aria-hidden="true" />

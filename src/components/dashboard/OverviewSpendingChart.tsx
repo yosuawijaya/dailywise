@@ -96,7 +96,7 @@ export function OverviewSpendingChart({
               aria-selected={mode === "daily"}
               onClick={() => setMode("daily")}
               className={cn(
-                "min-h-[40px] rounded-[9px] px-3 text-xs font-semibold transition-colors",
+                "min-h-[44px] rounded-[9px] px-3 text-xs font-semibold transition-colors",
                 mode === "daily"
                   ? "bg-[var(--surface)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(23,25,30,0.06)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -110,7 +110,7 @@ export function OverviewSpendingChart({
               aria-selected={mode === "category"}
               onClick={() => setMode("category")}
               className={cn(
-                "min-h-[40px] rounded-[9px] px-3 text-xs font-semibold transition-colors",
+                "min-h-[44px] rounded-[9px] px-3 text-xs font-semibold transition-colors",
                 mode === "category"
                   ? "bg-[var(--surface)] text-[var(--text-primary)] shadow-[0_1px_2px_rgba(23,25,30,0.06)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
