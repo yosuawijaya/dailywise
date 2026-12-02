@@ -160,12 +160,12 @@ export default function WalletHomePage() {
           title="Set up your personal wallet"
           description="Create your wallet card to track income, expenses, and safe daily spending privately on your device."
           action={
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <Button variant="primary" onClick={() => setNewBudgetOpen(true)}>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 w-full max-w-xs mx-auto sm:max-w-none">
+              <Button variant="primary" onClick={() => setNewBudgetOpen(true)} className="w-full sm:w-auto">
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Create Wallet Card</span>
               </Button>
-              <Button variant="secondary" onClick={handleLoadDemo} disabled={demoBusy}>
+              <Button variant="secondary" onClick={handleLoadDemo} disabled={demoBusy} className="w-full sm:w-auto">
                 <span>Load Demo Data</span>
               </Button>
             </div>
