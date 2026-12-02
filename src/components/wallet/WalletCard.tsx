@@ -35,7 +35,7 @@ export function WalletCard({
       style={{
         backgroundColor: theme.swatch,
         backgroundImage: theme.backgroundImage
-          ? `linear-gradient(180deg, rgba(12,15,20,0.62) 0%, rgba(12,15,20,0.34) 46%, rgba(12,15,20,0.82) 100%), url(${theme.backgroundImage})`
+          ? `linear-gradient(180deg, rgba(12,15,20,0.68) 0%, rgba(12,15,20,0.46) 48%, rgba(12,15,20,0.86) 100%), url(${theme.backgroundImage})`
           : theme.background,
         backgroundSize: "cover",
         backgroundPosition: "center",
@@ -48,7 +48,7 @@ export function WalletCard({
         "relative w-full overflow-hidden rounded-[24px] border text-white text-left select-none",
         variant === "detail"
           ? "p-6 sm:p-7 min-h-[208px] sm:min-h-[224px]"
-          : "p-5 sm:p-6 min-h-[214px] sm:min-h-[232px]",
+          : "p-5 sm:p-6 aspect-[1.586/1] min-h-[214px]",
         className
       )}
     >

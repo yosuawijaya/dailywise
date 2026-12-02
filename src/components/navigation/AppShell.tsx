@@ -69,13 +69,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
 
-      <header className="sticky top-0 z-30 glass-chrome border-b">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 lg:gap-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="Dailywise Home">
+      <header className="hidden md:block sticky top-0 z-30 glass-chrome border-b">
+        <div className="max-w-[1200px] mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-2 lg:gap-4">
+          <Link href="/" className="inline-flex items-center shrink-0" aria-label="Dailywise Wallet">
             <DailywiseMark />
-            <span className="text-[17px] font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
-              Dailywise
-            </span>
           </Link>
 
           <nav
@@ -136,8 +133,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main
         id="main-content"
-        className="flex-1 min-w-0 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-28 md:pb-14"
+        className="flex-1 min-w-0 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-8 pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-14"
       >
+        {isOffline && (
+          <div className="md:hidden mb-3 flex justify-end">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--warning-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--warning-text)]"
+              role="status"
+            >
+              <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Offline</span>
+            </span>
+          </div>
+        )}
         <motion.div
           key={pathname}
           initial={{ opacity: 0, y: 6 }}

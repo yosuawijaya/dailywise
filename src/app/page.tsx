@@ -183,29 +183,29 @@ export default function WalletHomePage() {
               fmtPref={fmtPref}
             />
 
-            <div className="flex items-center gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant="primary"
-                size="lg"
-                className="flex-1"
+                size="md"
+                className="w-full min-h-[48px] px-3.5 whitespace-nowrap"
                 onClick={() => {
                   setQuickTxType("expense");
                   setQuickTxOpen(true);
                 }}
               >
-                <Plus className="h-4.5 w-4.5" aria-hidden="true" />
+                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Add Expense</span>
               </Button>
               <Button
                 variant="secondary"
-                size="lg"
-                className="flex-1"
+                size="md"
+                className="w-full min-h-[48px] px-3.5 whitespace-nowrap"
                 onClick={() => {
                   setQuickTxType("income");
                   setQuickTxOpen(true);
                 }}
               >
-                <Plus className="h-4.5 w-4.5 text-[var(--success-text)]" aria-hidden="true" />
+                <Plus className="h-4 w-4 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
                 <span>Add Income</span>
               </Button>
             </div>
