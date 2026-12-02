@@ -27,19 +27,6 @@ const MOBILE_NAV = [
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
-function DailywiseMark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-flex h-9 w-9 shrink-0 flex-col items-start justify-center gap-[3.5px] rounded-[11px] bg-[var(--text-primary)] px-2"
-    >
-      <span className="h-[3.5px] w-5 rounded-full bg-[var(--accent)]" />
-      <span className="h-[3.5px] w-3.5 rounded-full bg-[var(--surface)]" />
-      <span className="h-[3.5px] w-2.5 rounded-full bg-[var(--success)]" />
-    </span>
-  );
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [isOffline, setIsOffline] = React.useState(false);
@@ -70,10 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
 
       <header className="hidden md:block sticky top-0 z-30 glass-chrome border-b">
-        <div className="max-w-[1200px] mx-auto px-6 lg:px-8 h-16 flex items-center justify-between gap-2 lg:gap-4">
-          <Link href="/" className="inline-flex items-center shrink-0" aria-label="Dailywise Wallet">
-            <DailywiseMark />
-          </Link>
+        <div className="relative max-w-[1200px] mx-auto px-6 lg:px-8 h-16 flex items-center justify-center">
 
           <nav
             aria-label="Primary navigation"
@@ -116,18 +100,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0 min-w-[36px] justify-end">
-            {isOffline && (
+          {isOffline && (
+            <div className="absolute right-6 lg:right-8 flex items-center">
               <span
                 className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--warning-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--warning-text)] whitespace-nowrap"
                 role="status"
                 title="Offline mode active. All data is stored locally."
               >
                 <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Offline</span>
+                <span>Offline</span>
               </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </header>
 
