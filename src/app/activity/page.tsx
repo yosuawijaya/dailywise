@@ -115,9 +115,6 @@ export default function ActivityPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
             Activity
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Review, filter, edit, or export your recorded transactions across all budgets.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -176,7 +173,7 @@ export default function ActivityPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search description or budget..."
-                className="w-full min-h-[44px] rounded-[13px] border border-[var(--border-strong)] bg-[var(--surface)] pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                className="w-full h-11 min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] pl-10 pr-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
               />
             </div>
           </div>
@@ -240,8 +237,8 @@ export default function ActivityPage() {
             />
           </div>
 
-          <div>
-            <label htmlFor="filter-from" className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1 sm:sr-only">
+          <div className="min-w-0">
+            <label htmlFor="filter-from" className="block text-xs font-medium text-[var(--text-secondary)] mb-1 sm:sr-only">
               From date
             </label>
             <input
@@ -250,12 +247,12 @@ export default function ActivityPage() {
               aria-label="From date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="w-full min-h-[44px] rounded-[13px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
+              className="w-full min-w-0 h-11 min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
             />
           </div>
 
-          <div>
-            <label htmlFor="filter-to" className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1 sm:sr-only">
+          <div className="min-w-0">
+            <label htmlFor="filter-to" className="block text-xs font-medium text-[var(--text-secondary)] mb-1 sm:sr-only">
               To date
             </label>
             <input
@@ -264,7 +261,7 @@ export default function ActivityPage() {
               aria-label="To date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="w-full min-h-[44px] rounded-[13px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
+              className="w-full min-w-0 h-11 min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
             />
           </div>
         </div>

@@ -183,7 +183,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
         open={Boolean(budgetId && budget && calc)}
         onClose={onClose}
         title={budget.name}
-        description={`${budget.currency} personal wallet · Lifetime history`}
+        description={`${budget.currency} wallet`}
         headerAction={
           <Button
             variant="ghost"
@@ -335,7 +335,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
 
             {period === "custom" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
+                <div className="min-w-0">
                   <label htmlFor="wallet-from" className="block text-xs text-[var(--text-secondary)] mb-1">
                     From
                   </label>
@@ -344,10 +344,10 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                     type="date"
                     value={customFrom}
                     onChange={(e) => setCustomFrom(e.target.value)}
-                    className="w-full min-h-[44px] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs text-[var(--text-primary)]"
+                    className="w-full min-w-0 h-11 min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label htmlFor="wallet-to" className="block text-xs text-[var(--text-secondary)] mb-1">
                     To
                   </label>
@@ -356,7 +356,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                     type="date"
                     value={customTo}
                     onChange={(e) => setCustomTo(e.target.value)}
-                    className="w-full min-h-[44px] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs text-[var(--text-primary)]"
+                    className="w-full min-w-0 h-11 min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
                   />
                 </div>
               </div>
@@ -434,11 +434,8 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
           <section aria-label="Transaction history" className="space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                Transaction History ({filteredTxs.length})
+                Transactions ({filteredTxs.length})
               </h3>
-              <span className="text-xs text-[var(--text-secondary)]">
-                Chronological · Never auto-deleted
-              </span>
             </div>
 
             {filteredTxs.length === 0 ? (

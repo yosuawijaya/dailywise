@@ -46,14 +46,11 @@ export default function InsightsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Insights</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Track category spending, budget utilization, and estimated versus actual expenses.
-          </p>
         </div>
         <EmptyState
           icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
-          title="Create a budget to view insights"
-          description="Once you have a budget and recorded spending, Insights will summarize your category breakdown and estimated vs actual accuracy."
+          title="No wallet data yet"
+          description="Create a wallet card to view spending breakdowns."
           action={
             <Link
               href="/"
@@ -125,9 +122,6 @@ export default function InsightsPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
             Insights
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Clear summaries per budget so currencies are never mixed.
-          </p>
         </div>
 
         <div className="w-full sm:w-64">

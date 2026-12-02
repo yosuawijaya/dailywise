@@ -153,9 +153,6 @@ export default function SettingsPage() {
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
           Settings
         </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Configure defaults, display preferences, and local backups.
-        </p>
       </div>
 
       {/* Budget Defaults */}
@@ -264,7 +261,7 @@ export default function SettingsPage() {
             Backup, Restore & Export
           </h2>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Export a full JSON backup of your budgets, expenses, transactions, and settings, or export transactions as CSV.
+            Export JSON backups, CSV transactions, or A4 PDF financial statements.
           </p>
         </div>
 
@@ -299,9 +296,9 @@ export default function SettingsPage() {
         <div className="rounded-[16px] bg-[var(--surface-subtle)] p-4 flex items-start gap-3 text-xs text-[var(--text-secondary)]">
           <HardDrive className="h-4.5 w-4.5 shrink-0 text-[var(--accent-text)] mt-0.5" aria-hidden="true" />
           <p>
-            <strong className="text-[var(--text-primary)]">Local-first privacy:</strong> All{" "}
-            {budgets.length} {budgets.length === 1 ? "budget" : "budgets"} and {transactions.length}{" "}
-            {transactions.length === 1 ? "transaction" : "transactions"} are stored exclusively in this browser&apos;s IndexedDB. No financial data is sent to any server. Clearing your browser site data may permanently remove your records unless you keep a JSON backup.
+            <strong className="text-[var(--text-primary)]">Stored locally:</strong>{" "}
+            {budgets.length} {budgets.length === 1 ? "wallet" : "wallets"} and {transactions.length}{" "}
+            {transactions.length === 1 ? "transaction" : "transactions"} saved only in this browser.
           </p>
         </div>
       </section>

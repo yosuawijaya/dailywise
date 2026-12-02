@@ -69,6 +69,19 @@
     cursor: not-allowed;
   }
 
+  /* Consistent iOS Safari date input sizing and width */
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    height: 44px;
+    line-height: 1.25;
+  }
+
   /* Visible keyboard focus ring */
   :focus-visible {
     outline: 2px solid var(--accent-text);
