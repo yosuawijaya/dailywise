@@ -187,7 +187,7 @@ export default function WalletHomePage() {
               <Button
                 variant="primary"
                 size="md"
-                className="w-full min-h-[48px] px-3.5 whitespace-nowrap"
+                className="w-full h-12 px-3 gap-1.5 whitespace-nowrap"
                 onClick={() => {
                   setQuickTxType("expense");
                   setQuickTxOpen(true);
@@ -199,7 +199,7 @@ export default function WalletHomePage() {
               <Button
                 variant="secondary"
                 size="md"
-                className="w-full min-h-[48px] px-3.5 whitespace-nowrap"
+                className="w-full h-12 px-3 gap-1.5 whitespace-nowrap"
                 onClick={() => {
                   setQuickTxType("income");
                   setQuickTxOpen(true);

@@ -50,7 +50,8 @@ export function WalletStack({
             <motion.div
               key={budget.id}
               layout
-              transition={{ type: "spring", stiffness: 360, damping: 32 }}
+              whileTap={{ scale: 0.975 }}
+              transition={{ type: "spring", stiffness: 380, damping: 30 }}
               style={{ zIndex: stackPos + 1 }}
               className={cn(
                 "relative",

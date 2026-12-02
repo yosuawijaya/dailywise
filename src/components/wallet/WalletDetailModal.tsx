@@ -84,9 +84,15 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
   const [plannedOpen, setPlannedOpen] = React.useState(false);
   const [planningOpen, setPlanningOpen] = React.useState(false);
   const [reportModalOpen, setReportModalOpen] = React.useState(false);
+  const [lastActiveId, setLastActiveId] = React.useState<string | null>(budgetId);
 
-  const budget = budgetId ? budgetsById[budgetId] : undefined;
-  const calc = budgetId ? calculationsById[budgetId] : undefined;
+  if (budgetId && budgetId !== lastActiveId) {
+    setLastActiveId(budgetId);
+  }
+
+  const displayId = budgetId ?? lastActiveId;
+  const budget = displayId ? budgetsById[displayId] : undefined;
+  const calc = displayId ? calculationsById[displayId] : undefined;
 
   const today = getTodayISO();
 
@@ -174,48 +180,58 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
   return (
     <>
       <Modal
-        open={Boolean(budgetId)}
+        open={Boolean(budgetId && budget && calc)}
         onClose={onClose}
         title={budget.name}
         description={`${budget.currency} personal wallet · Lifetime history`}
+        headerAction={
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setEditBudgetOpen(true)}
+            aria-label={`Edit ${budget.name} settings`}
+            title="Edit wallet settings"
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        }
         maxWidthClass="max-w-2xl"
       >
         <div className="space-y-6">
           {/* Top Section: Prominent Wallet Card + Add Expense / Add Income */}
           <div className="space-y-3.5">
-            <WalletCard
-              budget={budget}
-              calc={calc}
-              variant="detail"
-              isFront
-              fmtPref={fmtPref}
-            />
+            <motion.div
+              initial={{ opacity: 0, y: 18, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ type: "spring", stiffness: 340, damping: 28 }}
+            >
+              <WalletCard
+                budget={budget}
+                calc={calc}
+                variant="detail"
+                isFront
+                fmtPref={fmtPref}
+              />
+            </motion.div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant="primary"
-                className="flex-1 min-w-[140px]"
+                size="md"
+                className="w-full min-h-[48px] px-3 gap-1.5 whitespace-nowrap"
                 onClick={() => openAddTx("expense")}
               >
-                <DollarSign className="h-4 w-4" aria-hidden="true" />
+                <DollarSign className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Add Expense</span>
               </Button>
               <Button
                 variant="secondary"
-                className="flex-1 min-w-[140px]"
+                size="md"
+                className="w-full min-h-[48px] px-3 gap-1.5 whitespace-nowrap"
                 onClick={() => openAddTx("income")}
               >
-                <Plus className="h-4 w-4 text-[var(--success-text)]" aria-hidden="true" />
+                <Plus className="h-4 w-4 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
                 <span>Add Income</span>
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setEditBudgetOpen(true)}
-                aria-label={`Edit ${budget.name} settings`}
-                title="Edit wallet settings"
-              >
-                <Pencil className="h-4 w-4" aria-hidden="true" />
               </Button>
             </div>
           </div>
