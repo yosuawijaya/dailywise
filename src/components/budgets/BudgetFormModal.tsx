@@ -264,7 +264,7 @@ function BudgetFormModalInner({
               {plannedActiveDayCount} {plannedActiveDayCount === 1 ? "day" : "days"} in period
             </span>
           </div>
-          <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Active spending days">
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-2" role="group" aria-label="Active spending days">
             {ALL_WEEKDAYS.map((day) => {
               const selected = activeDays.includes(day);
               return (

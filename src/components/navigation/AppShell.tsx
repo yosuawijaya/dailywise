@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
 
       <header className="sticky top-0 z-30 glass-chrome border-b">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 lg:gap-4">
+        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2 lg:gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="Dailywise Home">
             <DailywiseMark />
             <span className="text-[17px] font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap">

@@ -221,12 +221,12 @@ export default function BudgetsPage() {
                   </div>
 
                   {calc && (
-                    <div className="mt-4 grid grid-cols-3 gap-2.5">
+                    <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       <div className="rounded-[14px] bg-[var(--surface-subtle)] p-3">
                         <p className="text-[11px] font-medium text-[var(--text-secondary)]">
                           Safe / day
                         </p>
-                        <p className="mt-0.5 text-base font-bold tabular-nums text-[var(--text-primary)]">
+                        <p className="mt-0.5 text-base font-bold tabular-nums text-[var(--text-primary)] truncate">
                           {formatMoney(calc.safeDailyBudget, budget.currency, {
                             showDecimals: false,
                           })}
@@ -236,11 +236,11 @@ export default function BudgetsPage() {
                         <p className="text-[11px] font-medium text-[var(--text-secondary)]">
                           Current bal.
                         </p>
-                        <p className="mt-0.5 text-base font-bold tabular-nums text-[var(--text-primary)]">
+                        <p className="mt-0.5 text-base font-bold tabular-nums text-[var(--text-primary)] truncate">
                           {formatMoney(calc.currentBalance, budget.currency, fmtPref)}
                         </p>
                       </div>
-                      <div className="rounded-[14px] bg-[var(--surface-subtle)] p-3">
+                      <div className="rounded-[14px] bg-[var(--surface-subtle)] p-3 col-span-2 sm:col-span-1">
                         <p className="text-[11px] font-medium text-[var(--text-secondary)]">
                           Days left
                         </p>

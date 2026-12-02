@@ -217,7 +217,7 @@ export default function SettingsPage() {
             <span className="block text-sm font-medium text-[var(--text-primary)] mb-2">
               Number Format
             </span>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Number format">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label="Number format">
               {(
                 [
                   { value: "standard", label: "Standard (12,500)" },

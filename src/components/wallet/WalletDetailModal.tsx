@@ -305,7 +305,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                     aria-selected={period === item.id}
                     onClick={() => setPeriod(item.id)}
                     className={cn(
-                      "min-h-[34px] rounded-[10px] px-2.5 text-xs font-semibold border transition-colors",
+                      "min-h-[44px] rounded-[10px] px-3 text-xs font-semibold border transition-colors",
                       period === item.id
                         ? "bg-[var(--text-primary)] text-[var(--surface)] border-transparent"
                         : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]"
@@ -318,7 +318,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
             </div>
 
             {period === "custom" && (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label htmlFor="wallet-from" className="block text-xs text-[var(--text-secondary)] mb-1">
                     From
@@ -441,7 +441,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                   return (
                     <li
                       key={tx.id}
-                      className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--surface-subtle)]/50 transition-colors"
+                      className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-[var(--surface-subtle)]/50 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
@@ -460,7 +460,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                           )}
                         </span>
 
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
                               {tx.description}
@@ -478,7 +478,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center justify-between sm:justify-end gap-1 pl-12 sm:pl-0 shrink-0">
                         <span
                           className={cn(
                             "text-sm font-bold tabular-nums mr-1",
@@ -679,7 +679,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                     className="overflow-hidden border-t border-[var(--border)]"
                   >
                     <div className="p-4 space-y-4">
-                      <div className="grid grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         {SCENARIO_CARDS.map((card) => {
                           const sc = calc.scenarios[card.key];
                           return (

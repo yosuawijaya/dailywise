@@ -323,7 +323,7 @@ function ExpenseFormModalInner({
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label htmlFor="exp-min" className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
                   Min ({budget.currency})

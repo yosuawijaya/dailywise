@@ -211,7 +211,7 @@ function BudgetDetailContent() {
           fmtPref={fmtPref}
         />
 
-        <div className="surface-card grid grid-cols-3 divide-x divide-[var(--border)]">
+        <div className="surface-card grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
           <div className="p-3.5 sm:p-4">
             <p className="text-[11px] font-medium text-[var(--text-secondary)]">
               Available Balance
