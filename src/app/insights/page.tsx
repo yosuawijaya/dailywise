@@ -11,25 +11,48 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BarChart3 } from "lucide-react";
+import { BarChart3, FileText } from "lucide-react";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
-import { formatMoney, fromMinorUnits } from "@/lib/currency";
-import { formatShortDate } from "@/lib/date";
+import { formatMoney, fromMinorUnits, getMinorUnitFactor } from "@/lib/currency";
+import { formatShortDate, getTodayISO } from "@/lib/date";
 import { EmptyState, LoadingState } from "@/components/ui/States";
+import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/Select";
+import { MonthlyReportModal } from "@/components/reports/MonthlyReportModal";
 import { cn } from "@/lib/utils";
+
+type InsightsPeriod = "this_month" | "last_month" | "this_year" | "all";
+
+function getMonthBounds(offsetMonths: number, todayISO: string): { from: string; to: string } {
+  const [y, m] = todayISO.split("-").map(Number);
+  const start = new Date(Date.UTC(y, m - 1 + offsetMonths, 1));
+  const end = new Date(Date.UTC(y, m + offsetMonths, 0));
+  const iso = (d: Date) =>
+    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(
+      d.getUTCDate()
+    ).padStart(2, "0")}`;
+  return { from: iso(start), to: iso(end) };
+}
+
+function formatChartDateLabel(isoDate: string, currentYear: string): string {
+  const short = formatShortDate(isoDate);
+  const year = isoDate.slice(0, 4);
+  return year !== currentYear ? `${short} '${year.slice(2)}` : short;
+}
 
 export default function InsightsPage() {
   const { isLoading, activeBudgets, budgets, expenses, transactions, calculationsById, settings } =
     useDailywiseData();
 
   const [selectedBudgetId, setSelectedBudgetId] = React.useState<string>("");
+  const [period, setPeriod] = React.useState<InsightsPeriod>("all");
+  const [reportModalOpen, setReportModalOpen] = React.useState(false);
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Insights</h1>
-        <LoadingState label="Calculating financial summaries..." />
+      <div className="max-w-[920px] mx-auto space-y-6">
+        <h1 className="page-title">Insights</h1>
+        <LoadingState label="Loading insights..." />
       </div>
     );
   }
@@ -43,10 +66,8 @@ export default function InsightsPage() {
 
   if (!budget || !calc) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Insights</h1>
-        </div>
+      <div className="max-w-[920px] mx-auto space-y-6">
+        <h1 className="page-title">Insights</h1>
         <EmptyState
           icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
           title="No wallet data yet"
@@ -54,7 +75,7 @@ export default function InsightsPage() {
           action={
             <Link
               href="/"
-              className="inline-flex items-center justify-center min-h-[44px] rounded-[14px] bg-[var(--text-primary)] text-[var(--surface)] px-5 text-sm font-semibold"
+              className="inline-flex items-center justify-center min-h-[44px] rounded-[14px] bg-[var(--text-primary)] text-[var(--bg)] px-5 text-sm font-semibold"
             >
               Go to Wallet
             </Link>
@@ -64,12 +85,41 @@ export default function InsightsPage() {
     );
   }
 
-  const budgetTx = transactions.filter((t) => t.budgetId === budget.id && t.type !== "income");
+  const today = getTodayISO();
+  const currentYear = today.slice(0, 4);
+
+  const allAccountTx = transactions.filter((t) => t.budgetId === budget.id);
+  const periodTx = allAccountTx.filter((t) => {
+    if (period === "all") return true;
+    if (period === "this_month") {
+      const { from, to } = getMonthBounds(0, today);
+      return t.date >= from && t.date <= to;
+    }
+    if (period === "last_month") {
+      const { from, to } = getMonthBounds(-1, today);
+      return t.date >= from && t.date <= to;
+    }
+    return t.date.startsWith(currentYear);
+  });
+
+  // Cash flow strictly excludes inter-account transfers
+  let periodIncome = 0;
+  let periodExpenses = 0;
+  for (const tx of periodTx) {
+    if (tx.type === "income") {
+      periodIncome += tx.amount;
+    } else {
+      periodExpenses += tx.amount;
+    }
+  }
+  const netCashFlow = periodIncome - periodExpenses;
+
+  const expenseTx = periodTx.filter((t) => t.type !== "income");
   const budgetExp = expenses.filter((e) => e.budgetId === budget.id && e.type === "estimated");
 
   // Spending by category
   const categoryTotalsMap = new Map<string, number>();
-  for (const tx of budgetTx) {
+  for (const tx of expenseTx) {
     categoryTotalsMap.set(tx.category, (categoryTotalsMap.get(tx.category) ?? 0) + tx.amount);
   }
   const categoryData = Array.from(categoryTotalsMap.entries())
@@ -80,20 +130,21 @@ export default function InsightsPage() {
     }))
     .sort((a, b) => b.minor - a.minor);
 
-  // Spending history by date
+  // Spending history by date (chronological ISO sort, year suffix shown for prior years)
   const dateTotalsMap = new Map<string, number>();
-  for (const tx of budgetTx) {
+  for (const tx of expenseTx) {
     dateTotalsMap.set(tx.date, (dateTotalsMap.get(tx.date) ?? 0) + tx.amount);
   }
   const historyData = Array.from(dateTotalsMap.entries())
     .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([date, minor]) => ({
-      date: formatShortDate(date),
+    .map(([isoDate, minor]) => ({
+      isoDate,
+      date: formatChartDateLabel(isoDate, currentYear),
       minor,
       major: fromMinorUnits(minor, budget.currency),
     }));
 
-  // Estimated vs actual comparison (for estimated expenses that have recorded actuals)
+  // Estimated vs actual comparison
   const estVsActual = budgetExp.map((exp) => {
     const expectedForCompleted = exp.expectedAmount * exp.completedOccurrences;
     const maxForCompleted = exp.maximumAmount * exp.completedOccurrences;
@@ -109,120 +160,224 @@ export default function InsightsPage() {
     };
   });
 
+  const minorFactor = getMinorUnitFactor(budget.currency);
   const fmt = (minor: number) =>
     formatMoney(minor, budget.currency, {
       numberFormat: settings.preferences.numberFormat,
-      showDecimals: settings.preferences.showDecimals || minor % 100 !== 0,
+      showDecimals:
+        settings.preferences.showDecimals || (minorFactor > 1 && minor % minorFactor !== 0),
     });
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            Insights
-          </h1>
-        </div>
+  const totalAccountFunds = Math.max(
+    0,
+    calc.initialBudget + calc.totalIncome + calc.transfersIn - calc.transfersOut
+  );
 
-        <div className="w-full sm:w-64">
-          <label htmlFor="insights-budget" className="sr-only">
-            Select budget for insights
-          </label>
-          <CustomSelect
-            id="insights-budget"
-            ariaLabel="Select budget for insights"
-            value={budget.id}
-            onChange={(val) => setSelectedBudgetId(val)}
-            options={selectableBudgets.map((b) => ({
-              value: b.id,
-              label: b.name,
-              sublabel: b.currency,
-            }))}
-          />
+  return (
+    <div className="max-w-[920px] mx-auto space-y-6">
+      <header className="space-y-4">
+        <h1 className="page-title">Insights</h1>
+
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-[190px] flex-1 sm:flex-none sm:w-64">
+            <label htmlFor="insights-budget" className="sr-only">
+              Select account for insights
+            </label>
+            <CustomSelect
+              id="insights-budget"
+              ariaLabel="Select account for insights"
+              value={budget.id}
+              onChange={(val) => setSelectedBudgetId(val)}
+              options={selectableBudgets.map((b) => ({
+                value: b.id,
+                label: b.name,
+                sublabel: b.currency,
+              }))}
+            />
+          </div>
+
+          <Button variant="secondary" size="sm" onClick={() => setReportModalOpen(true)}>
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            <span>Statements PDF</span>
+          </Button>
         </div>
+      </header>
+
+      {/* Period Filter Tabs */}
+      <div
+        role="tablist"
+        aria-label="Filter insights by period"
+        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1"
+      >
+        {(
+          [
+            { id: "all", label: "All Time" },
+            { id: "this_month", label: "This Month" },
+            { id: "last_month", label: "Last Month" },
+            { id: "this_year", label: "This Year" },
+          ] as const
+        ).map((item, idx, arr) => {
+          const active = period === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setPeriod(item.id)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  const nextIdx =
+                    e.key === "ArrowRight"
+                      ? (idx + 1) % arr.length
+                      : (idx - 1 + arr.length) % arr.length;
+                  setPeriod(arr[nextIdx].id);
+                  const tabs = e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]');
+                  tabs?.[nextIdx]?.focus();
+                }
+              }}
+              className={cn(
+                "min-h-[44px] shrink-0 sm:flex-1 rounded-[12px] px-3 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors",
+                active
+                  ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
+              )}
+            >
+              {item.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Utilization & Remaining Spending Capacity */}
-      <section aria-label="Budget utilization and remaining capacity" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="surface-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-            Budget Utilization
-          </p>
-          <p className="mt-1.5 text-3xl font-bold tabular-nums text-[var(--text-primary)]">
-            {calc.utilizationPercentage}%
-          </p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
-            {fmt(calc.actualExpenses)} spent of {fmt(calc.initialBudget + calc.totalIncome)}
+      {/* Period Cash Flow Strip */}
+      <section
+        aria-label="Period cash flow summary"
+        className="surface-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]"
+      >
+        <div className="pt-0 sm:pr-4">
+          <p className="eyebrow-label">Period Income</p>
+          <p className="mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap text-[var(--success-text)]">
+            +{fmt(periodIncome)}
           </p>
         </div>
-
-        <div className="surface-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-            Safe Spending Capacity
-          </p>
-          <p className="mt-1.5 text-3xl font-bold tabular-nums text-[var(--accent-text)]">
-            {fmt(calc.scenarios.high.spendableAmount)}
-          </p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            After upcoming High obligations & {calc.reservePercentage}% reserve
+        <div className="pt-3 sm:pt-0 sm:px-4">
+          <p className="eyebrow-label">Period Expenses</p>
+          <p className="mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap text-[var(--text-primary)]">
+            -{fmt(periodExpenses)}
           </p>
         </div>
-
-        <div className="surface-card p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-            Protected Reserve
-          </p>
-          <p className="mt-1.5 text-3xl font-bold tabular-nums text-[var(--success-text)]">
-            {fmt(calc.scenarios.high.reserveAmount)}
-          </p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
-            Reserve used so far: {fmt(calc.reserveUsedAmount)}
+        <div className="pt-3 sm:pt-0 sm:pl-4">
+          <p className="eyebrow-label">Net Cash Flow</p>
+          <p
+            className={cn(
+              "mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap",
+              netCashFlow >= 0 ? "text-[var(--success-text)]" : "text-[var(--danger-text)]"
+            )}
+          >
+            {netCashFlow >= 0 ? "+" : "-"}
+            {fmt(Math.abs(netCashFlow))}
           </p>
         </div>
       </section>
 
-      {/* Charts: Spending by Category & Spending History */}
+      {/* Account Health & Capacity */}
+      <section
+        aria-label="Budget utilization and remaining capacity"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+      >
+        <div className="surface-card p-5">
+          <p className="eyebrow-label">Account Utilization</p>
+          <p className="mt-1.5 text-2xl sm:text-[28px] metric-value whitespace-nowrap text-[var(--text-primary)]">
+            {calc.utilizationPercentage}%
+          </p>
+          <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+            {fmt(calc.actualExpenses)} spent of {fmt(totalAccountFunds)}
+          </p>
+        </div>
+
+        <div className="surface-card p-5">
+          <p className="eyebrow-label">Safe Spending Capacity</p>
+          <p className="mt-1.5 text-2xl sm:text-[28px] metric-value whitespace-nowrap text-[var(--accent-text)]">
+            {fmt(calc.scenarios.high.spendableAmount)}
+          </p>
+          <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+            {calc.remainingSpendingDays} active days left
+          </p>
+        </div>
+
+        <div className="surface-card p-5">
+          <p className="eyebrow-label">Protected Reserve</p>
+          <p className="mt-1.5 text-2xl sm:text-[28px] metric-value whitespace-nowrap text-[var(--success-text)]">
+            {fmt(calc.scenarios.high.reserveAmount)}
+          </p>
+          <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+            Balance: {fmt(calc.currentBalance)}
+          </p>
+        </div>
+      </section>
+
+      {/* Charts: Spending by Category & Daily History */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="surface-card p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            Where has {budget.name} been spent?
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Actual spending grouped by category ({budget.currency})
-          </p>
+          <h2 className="section-title">Spending by Category</h2>
 
           {categoryData.length === 0 ? (
             <p className="mt-6 rounded-[14px] bg-[var(--surface-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
-              Record transactions in {budget.name} to see category totals.
+              No recorded expenses in this period for {budget.name}.
             </p>
           ) : (
             <div className="mt-5 space-y-4">
-              <div className="h-56 w-full">
+              <div
+                style={{ height: `${Math.max(180, categoryData.length * 40)}px` }}
+                className="w-full"
+              >
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={categoryData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                  <BarChart
+                    data={categoryData}
+                    layout="vertical"
+                    margin={{ top: 4, right: 12, left: 4, bottom: 4 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="var(--border)"
+                      horizontal={false}
+                    />
                     <XAxis
-                      dataKey="category"
-                      tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                      type="number"
+                      tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                      type="category"
+                      dataKey="category"
+                      width={106}
+                      tick={{ fontSize: 12, fill: "var(--text-primary)" }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <Tooltip
+                      cursor={{ fill: "rgba(255, 255, 255, 0.05)" }}
                       contentStyle={{
-                        backgroundColor: "var(--surface)",
-                        borderColor: "var(--border)",
+                        backgroundColor: "var(--surface-elevated)",
+                        borderColor: "var(--border-strong)",
                         borderRadius: "12px",
                         fontSize: "12px",
                         color: "var(--text-primary)",
                       }}
-                      formatter={(val) => [`${budget.currency} ${Number(val).toLocaleString()}`, "Spent"]}
+                      formatter={(val) => [
+                        `${budget.currency} ${Number(val).toLocaleString()}`,
+                        "Spent",
+                      ]}
                     />
-                    <Bar dataKey="major" fill="var(--accent)" radius={[8, 8, 0, 0]} maxBarSize={44} />
+                    <Bar
+                      dataKey="major"
+                      fill="var(--accent)"
+                      radius={[0, 8, 8, 0]}
+                      maxBarSize={24}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -230,14 +385,16 @@ export default function InsightsPage() {
               <ul className="divide-y divide-[var(--border)] text-sm">
                 {categoryData.map((row) => {
                   const pct =
-                    calc.actualExpenses > 0
-                      ? Math.round((row.minor / calc.actualExpenses) * 100)
-                      : 0;
+                    periodExpenses > 0 ? Math.round((row.minor / periodExpenses) * 100) : 0;
                   return (
-                    <li key={row.category} className="py-2 flex items-center justify-between gap-2">
+                    <li
+                      key={row.category}
+                      className="py-2 flex items-center justify-between gap-2"
+                    >
                       <span className="font-medium text-[var(--text-primary)]">{row.category}</span>
                       <span className="tabular-nums text-[var(--text-secondary)]">
-                        <strong className="text-[var(--text-primary)]">{fmt(row.minor)}</strong> ({pct}%)
+                        <strong className="text-[var(--text-primary)]">{fmt(row.minor)}</strong> (
+                        {pct}%)
                       </span>
                     </li>
                   );
@@ -248,16 +405,11 @@ export default function InsightsPage() {
         </section>
 
         <section className="surface-card p-5 sm:p-6">
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            How much was spent each day?
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Daily recorded spending history ({budget.currency})
-          </p>
+          <h2 className="section-title">Daily Spending Timeline</h2>
 
           {historyData.length === 0 ? (
             <p className="mt-6 rounded-[14px] bg-[var(--surface-subtle)] p-6 text-center text-sm text-[var(--text-secondary)]">
-              No daily spending history yet for {budget.name}.
+              No daily spending history in this period for {budget.name}.
             </p>
           ) : (
             <div className="mt-5 h-64 w-full">
@@ -266,24 +418,28 @@ export default function InsightsPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                    tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
-                    tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
+                    tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
+                    cursor={{ fill: "rgba(255, 255, 255, 0.05)" }}
                     contentStyle={{
-                      backgroundColor: "var(--surface)",
-                      borderColor: "var(--border)",
+                      backgroundColor: "var(--surface-elevated)",
+                      borderColor: "var(--border-strong)",
                       borderRadius: "12px",
                       fontSize: "12px",
                       color: "var(--text-primary)",
                     }}
-                    formatter={(val) => [`${budget.currency} ${Number(val).toLocaleString()}`, "Spent"]}
+                    formatter={(val) => [
+                      `${budget.currency} ${Number(val).toLocaleString()}`,
+                      "Spent",
+                    ]}
                   />
                   <Bar dataKey="major" fill="var(--success)" radius={[8, 8, 0, 0]} maxBarSize={40} />
                 </BarChart>
@@ -295,12 +451,7 @@ export default function InsightsPage() {
 
       {/* Estimated vs Actual Expenses */}
       <section className="surface-card p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">
-          Estimated vs Actual Expenses
-        </h2>
-        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-          Compares your expected estimates against actual amounts recorded so far.
-        </p>
+        <h2 className="section-title">Estimated vs Actual Expenses</h2>
 
         {estVsActual.length === 0 ? (
           <p className="mt-4 rounded-[14px] bg-[var(--surface-subtle)] p-5 text-center text-sm text-[var(--text-secondary)]">
@@ -321,7 +472,9 @@ export default function InsightsPage() {
               <tbody className="divide-y divide-[var(--border)] tabular-nums whitespace-nowrap">
                 {estVsActual.map((row) => (
                   <tr key={row.id}>
-                    <td className="py-3 pr-4 font-semibold text-[var(--text-primary)]">{row.name}</td>
+                    <td className="py-3 pr-4 font-semibold text-[var(--text-primary)]">
+                      {row.name}
+                    </td>
                     <td className="py-3 px-3 text-xs text-[var(--text-secondary)]">
                       {row.completed} / {row.total} recorded
                     </td>
@@ -354,6 +507,11 @@ export default function InsightsPage() {
           </div>
         )}
       </section>
+
+      <MonthlyReportModal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+      />
     </div>
   );
 }

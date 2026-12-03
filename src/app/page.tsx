@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeftRight, History, Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
 import { useToast } from "@/components/providers/AppProviders";
 import { Button } from "@/components/ui/Button";
 import { EmptyState, LoadingState } from "@/components/ui/States";
 import { WalletStack } from "@/components/wallet/WalletStack";
 import { WalletDetailModal } from "@/components/wallet/WalletDetailModal";
+import { TransferModal } from "@/components/wallet/TransferModal";
 import { BudgetFormModal } from "@/components/budgets/BudgetFormModal";
 import { TransactionFormModal } from "@/components/transactions/TransactionFormModal";
 import { clearDemoData, hasDemoData, loadDemoData, resetDemoData } from "@/lib/demoData";
@@ -29,6 +31,7 @@ export default function WalletHomePage() {
   const [newBudgetOpen, setNewBudgetOpen] = React.useState(false);
   const [quickTxOpen, setQuickTxOpen] = React.useState(false);
   const [quickTxType, setQuickTxType] = React.useState<TransactionType>("expense");
+  const [transferOpen, setTransferOpen] = React.useState(false);
   const [demoBusy, setDemoBusy] = React.useState(false);
 
   // Support opening `/?demo=1` to immediately populate isolated presentation demo data
@@ -87,8 +90,8 @@ export default function WalletHomePage() {
   if (isLoading) {
     return (
       <div className="max-w-[540px] mx-auto space-y-6">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Wallet</h1>
-        <LoadingState label="Loading your personal wallet..." />
+        <h1 className="page-title">Wallet</h1>
+        <LoadingState label="Loading wallet..." />
       </div>
     );
   }
@@ -105,38 +108,44 @@ export default function WalletHomePage() {
   };
 
   return (
-    <div className="max-w-[540px] mx-auto space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-          Wallet
-        </h1>
+    <div className="max-w-[540px] mx-auto space-y-6">
+      <header className="space-y-3">
+        <h1 className="page-title">Wallet</h1>
         {activeBudgets.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setNewBudgetOpen(true)}
-            aria-label="Add wallet card"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Card</span>
-          </Button>
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              href="/activity"
+              className="inline-flex items-center gap-1.5 min-h-[44px] rounded-[12px] px-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors"
+              aria-label="View transaction history"
+            >
+              <History className="h-4 w-4" aria-hidden="true" />
+              <span>History</span>
+            </Link>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setNewBudgetOpen(true)}
+              aria-label="Add wallet card"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Add Card</span>
+            </Button>
+          </div>
         )}
-      </div>
+      </header>
 
       {demoActive && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3.5 py-2 text-xs"
         >
-          <span className="font-semibold text-[var(--accent-text)]">
-            Demo data active (sample presentation records)
-          </span>
+          <span className="font-semibold text-[var(--accent-text)]">Demo data active</span>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               disabled={demoBusy}
               onClick={handleResetDemo}
-              className="inline-flex items-center gap-1 min-h-[44px] rounded-[8px] px-2.5 font-semibold text-[var(--text-primary)] hover:bg-white/60 transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] rounded-[8px] px-2.5 font-semibold text-[var(--text-primary)] hover:bg-white/10 transition-colors"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset</span>
@@ -145,7 +154,7 @@ export default function WalletHomePage() {
               type="button"
               disabled={demoBusy}
               onClick={handleClearDemo}
-              className="inline-flex items-center gap-1 min-h-[44px] rounded-[8px] px-2.5 font-semibold text-[var(--danger-text)] hover:bg-white/60 transition-colors"
+              className="inline-flex items-center gap-1 min-h-[44px] rounded-[8px] px-2.5 font-semibold text-[var(--danger-text)] hover:bg-white/10 transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Remove</span>
@@ -209,6 +218,18 @@ export default function WalletHomePage() {
                 <span>Add Income</span>
               </Button>
             </div>
+
+            {activeBudgets.length >= 2 && (
+              <Button
+                variant="secondary"
+                size="md"
+                className="w-full h-11 px-3 gap-1.5 whitespace-nowrap"
+                onClick={() => setTransferOpen(true)}
+              >
+                <ArrowLeftRight className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Transfer Between Accounts</span>
+              </Button>
+            )}
           </div>
         )
       )}
@@ -216,6 +237,13 @@ export default function WalletHomePage() {
       <WalletDetailModal
         budgetId={openedWalletId}
         onClose={() => setOpenedWalletId(null)}
+      />
+
+      <TransferModal
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        budgets={budgets}
+        defaultFromBudgetId={selectedBudget?.id}
       />
 
       <BudgetFormModal

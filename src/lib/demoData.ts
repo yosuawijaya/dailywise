@@ -1,5 +1,12 @@
 import { db } from "@/lib/db";
-import type { Budget, Expense, Transaction } from "@/types/domain";
+import type {
+  Budget,
+  CategoryLimit,
+  Expense,
+  MonthlyBudget,
+  Transaction,
+  Transfer,
+} from "@/types/domain";
 
 export const DEMO_ID_PREFIX = "demo-";
 
@@ -15,6 +22,9 @@ export function buildDemoDataset(): {
   budgets: Budget[];
   expenses: Expense[];
   transactions: Transaction[];
+  transfers: Transfer[];
+  monthlyBudgets: MonthlyBudget[];
+  categoryLimits: CategoryLimit[];
 } {
   const created = "2025-12-01T09:00:00.000Z";
   const updated = "2026-12-02T09:00:00.000Z";
@@ -22,12 +32,14 @@ export function buildDemoDataset(): {
   const personalWallet: Budget = {
     id: "demo-wallet-personal",
     name: "Personal Wallet",
+    accountType: "bank",
     description: "Main everyday account for salary, bills, and living expenses",
     currency: "USD",
     totalAmount: 150000, // $1,500.00 opening balance
     startDate: "2026-12-01",
     endDate: "2026-12-31",
     activeDays: [1, 2, 3, 4, 5, 6, 0],
+    reserveMethod: "percentage",
     reservePercentage: 10,
     cardTheme: "cobalt",
     isDefault: true,
@@ -36,15 +48,37 @@ export function buildDemoDataset(): {
     updatedAt: updated,
   };
 
+  const savingsVault: Budget = {
+    id: "demo-wallet-savings",
+    name: "Savings Reserve",
+    accountType: "savings",
+    description: "High-yield reserve account with fixed emergency buffer",
+    currency: "USD",
+    totalAmount: 200000, // $2,000.00 opening balance
+    startDate: "2026-12-01",
+    endDate: "2026-12-31",
+    activeDays: [1, 2, 3, 4, 5, 6, 0],
+    reserveMethod: "fixed",
+    reservePercentage: 10,
+    reserveFixedAmount: 50000, // $500.00 fixed reserve
+    cardTheme: "obsidian",
+    isDefault: false,
+    status: "active",
+    createdAt: created,
+    updatedAt: updated,
+  };
+
   const travelWallet: Budget = {
     id: "demo-wallet-tokyo",
     name: "Tokyo Study Trip",
+    accountType: "cash",
     description: "Exchange program transport, meals, and museum passes",
     currency: "JPY",
     totalAmount: 120000, // ¥120,000 opening balance
     startDate: "2026-12-01",
     endDate: "2026-12-20",
     activeDays: [1, 2, 3, 4, 5, 6, 0],
+    reserveMethod: "percentage",
     reservePercentage: 10,
     cardTheme: "forest",
     isDefault: false,
@@ -352,10 +386,73 @@ export function buildDemoDataset(): {
     },
   ];
 
+  const transfers: Transfer[] = [
+    {
+      id: "demo-transfer-dec-save",
+      fromBudgetId: personalWallet.id,
+      toBudgetId: savingsVault.id,
+      currency: "USD",
+      amount: 30000, // $300.00 moved to Savings Reserve (excluded from income/expense)
+      date: "2026-12-02",
+      notes: "Monthly automated savings transfer",
+      createdAt: updated,
+      updatedAt: updated,
+    },
+  ];
+
+  const monthlyBudgets: MonthlyBudget[] = [
+    {
+      id: "demo-mb-2026-12",
+      period: "2026-12",
+      currency: "USD",
+      budgetId: null,
+      allocatedAmount: 240000, // $2,400.00 December spending budget
+      notes: "Year-end monthly spending plan",
+      createdAt: updated,
+      updatedAt: updated,
+    },
+    {
+      id: "demo-mb-2026-11",
+      period: "2026-11",
+      currency: "USD",
+      budgetId: null,
+      allocatedAmount: 180000, // $1,800.00 historical November budget
+      notes: "November living budget",
+      createdAt: "2026-11-01T09:00:00.000Z",
+      updatedAt: "2026-11-30T09:00:00.000Z",
+    },
+  ];
+
+  const categoryLimits: CategoryLimit[] = [
+    {
+      id: "demo-cl-food",
+      period: "2026-12",
+      currency: "USD",
+      category: "Food",
+      limitAmount: 30000, // $300.00
+      warningThreshold: 80,
+      createdAt: updated,
+      updatedAt: updated,
+    },
+    {
+      id: "demo-cl-bills",
+      period: "2026-12",
+      currency: "USD",
+      category: "Bills",
+      limitAmount: 150000, // $1,500.00
+      warningThreshold: 80,
+      createdAt: updated,
+      updatedAt: updated,
+    },
+  ];
+
   return {
-    budgets: [personalWallet, travelWallet],
+    budgets: [personalWallet, savingsVault, travelWallet],
     expenses,
     transactions,
+    transfers,
+    monthlyBudgets,
+    categoryLimits,
   };
 }
 
@@ -364,46 +461,86 @@ export function buildDemoDataset(): {
  */
 export async function loadDemoData(): Promise<void> {
   const dataset = buildDemoDataset();
-  await db.transaction("rw", db.budgets, db.expenses, db.transactions, async () => {
-    const existingRealActive = await db.budgets
-      .filter((b) => !isDemoId(b.id) && b.status === "active")
-      .count();
+  await db.transaction(
+    "rw",
+    [
+      db.budgets,
+      db.expenses,
+      db.transactions,
+      db.transfers,
+      db.monthlyBudgets,
+      db.categoryLimits,
+    ],
+    async () => {
+      const existingRealActive = await db.budgets
+        .filter((b) => !isDemoId(b.id) && b.status === "active")
+        .count();
 
-    // If the user already has their own active budget, keep theirs as default
-    const budgetsToPut = dataset.budgets.map((b) =>
-      existingRealActive > 0 ? { ...b, isDefault: false } : b
-    );
+      // If the user already has their own active budget, keep theirs as default
+      const budgetsToPut = dataset.budgets.map((b) =>
+        existingRealActive > 0 ? { ...b, isDefault: false } : b
+      );
 
-    await db.budgets.bulkPut(budgetsToPut);
-    await db.expenses.bulkPut(dataset.expenses);
-    await db.transactions.bulkPut(dataset.transactions);
-  });
+      await db.budgets.bulkPut(budgetsToPut);
+      await db.expenses.bulkPut(dataset.expenses);
+      await db.transactions.bulkPut(dataset.transactions);
+      await db.transfers.bulkPut(dataset.transfers);
+      await db.monthlyBudgets.bulkPut(dataset.monthlyBudgets);
+      await db.categoryLimits.bulkPut(dataset.categoryLimits);
+    }
+  );
 }
 
 /**
- * Removes ONLY `demo-*` records. Real user budgets, expenses, and transactions are never modified.
+ * Removes ONLY `demo-*` records across all tables. Real user records are never modified.
  */
 export async function clearDemoData(): Promise<void> {
-  await db.transaction("rw", db.budgets, db.expenses, db.transactions, async () => {
-    const demoBudgetIds = (await db.budgets.toArray())
-      .filter((b) => isDemoId(b.id))
-      .map((b) => b.id);
-    const demoExpenseIds = (await db.expenses.toArray())
-      .filter((e) => isDemoId(e.id) || isDemoId(e.budgetId))
-      .map((e) => e.id);
-    const demoTxIds = (await db.transactions.toArray())
-      .filter((t) => isDemoId(t.id) || isDemoId(t.budgetId))
-      .map((t) => t.id);
+  await db.transaction(
+    "rw",
+    [
+      db.budgets,
+      db.expenses,
+      db.transactions,
+      db.transfers,
+      db.monthlyBudgets,
+      db.categoryLimits,
+    ],
+    async () => {
+      const demoBudgetIds = (await db.budgets.toArray())
+        .filter((b) => isDemoId(b.id))
+        .map((b) => b.id);
+      const demoExpenseIds = (await db.expenses.toArray())
+        .filter((e) => isDemoId(e.id) || isDemoId(e.budgetId))
+        .map((e) => e.id);
+      const demoTxIds = (await db.transactions.toArray())
+        .filter((t) => isDemoId(t.id) || isDemoId(t.budgetId))
+        .map((t) => t.id);
+      const demoTransferIds = (await db.transfers.toArray())
+        .filter(
+          (tr) =>
+            isDemoId(tr.id) || isDemoId(tr.fromBudgetId) || isDemoId(tr.toBudgetId)
+        )
+        .map((tr) => tr.id);
+      const demoMbIds = (await db.monthlyBudgets.toArray())
+        .filter((mb) => isDemoId(mb.id) || (mb.budgetId ? isDemoId(mb.budgetId) : false))
+        .map((mb) => mb.id);
+      const demoClIds = (await db.categoryLimits.toArray())
+        .filter((cl) => isDemoId(cl.id))
+        .map((cl) => cl.id);
 
-    if (demoTxIds.length > 0) await db.transactions.bulkDelete(demoTxIds);
-    if (demoExpenseIds.length > 0) await db.expenses.bulkDelete(demoExpenseIds);
-    if (demoBudgetIds.length > 0) await db.budgets.bulkDelete(demoBudgetIds);
+      if (demoTxIds.length > 0) await db.transactions.bulkDelete(demoTxIds);
+      if (demoExpenseIds.length > 0) await db.expenses.bulkDelete(demoExpenseIds);
+      if (demoTransferIds.length > 0) await db.transfers.bulkDelete(demoTransferIds);
+      if (demoMbIds.length > 0) await db.monthlyBudgets.bulkDelete(demoMbIds);
+      if (demoClIds.length > 0) await db.categoryLimits.bulkDelete(demoClIds);
+      if (demoBudgetIds.length > 0) await db.budgets.bulkDelete(demoBudgetIds);
 
-    const remainingActive = await db.budgets.where("status").equals("active").toArray();
-    if (remainingActive.length > 0 && !remainingActive.some((b) => b.isDefault)) {
-      await db.budgets.update(remainingActive[0].id, { isDefault: true });
+      const remainingActive = await db.budgets.where("status").equals("active").toArray();
+      if (remainingActive.length > 0 && !remainingActive.some((b) => b.isDefault)) {
+        await db.budgets.update(remainingActive[0].id, { isDefault: true });
+      }
     }
-  });
+  );
 }
 
 export async function resetDemoData(): Promise<void> {

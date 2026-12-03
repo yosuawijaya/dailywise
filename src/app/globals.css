@@ -1,35 +1,43 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #F7F8FA;
-  --surface: #FFFFFF;
-  --surface-subtle: #F1F3F7;
-  --glass-bg: rgba(255, 255, 255, 0.94);
-  --glass-border: rgba(23, 25, 30, 0.1);
-  --text-primary: #17191E;
-  --text-secondary: #59606D;
-  --text-muted: #606774;
-  --border: #E9EBEF;
-  --border-strong: #CBD1DC;
+  color-scheme: dark;
 
-  --accent: #7197D5;
-  --accent-text: #2D5CA8;
-  --accent-soft: rgba(113, 151, 213, 0.14);
+  /* Premium Dark Mode tonal hierarchy (Apple Wallet / modern iOS inspired) */
+  --bg: #0B0C0F;
+  --surface: #14161B;
+  --surface-subtle: #1B1E25;
+  --surface-elevated: #222630;
+  --glass-bg: rgba(11, 12, 15, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.08);
 
-  --success: #6CA88B;
-  --success-text: #286B4D;
-  --success-soft: rgba(108, 168, 139, 0.14);
+  --text-primary: #F3F5F8;
+  --text-secondary: #AEB6C4;
+  --text-muted: #8E96A6;
 
-  --warning: #E5AC65;
-  --warning-text: #8C560B;
-  --warning-soft: rgba(229, 172, 101, 0.18);
+  --border: #252933;
+  --border-strong: #353B48;
 
-  --danger: #E27F82;
-  --danger-text: #B23339;
-  --danger-soft: rgba(226, 127, 130, 0.16);
+  /* Restrained accents with high contrast on dark surfaces */
+  --accent: #6E9BE8;
+  --accent-text: #8CB4F5;
+  --accent-soft: rgba(110, 155, 232, 0.14);
 
-  --shadow-card: 0 1px 2px rgba(23, 25, 30, 0.04), 0 8px 24px -12px rgba(23, 25, 30, 0.08);
-  --shadow-elevated: 0 4px 16px -4px rgba(23, 25, 30, 0.08), 0 16px 36px -12px rgba(23, 25, 30, 0.1);
+  --success: #4FAF84;
+  --success-text: #6AD0A2;
+  --success-soft: rgba(79, 175, 132, 0.14);
+
+  --warning: #D9A052;
+  --warning-text: #F0BE78;
+  --warning-soft: rgba(217, 160, 82, 0.15);
+
+  --danger: #DC6E72;
+  --danger-text: #F29396;
+  --danger-soft: rgba(220, 110, 114, 0.15);
+
+  /* Subtle elevation shadows — no glow, no neon */
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px -12px rgba(0, 0, 0, 0.55);
+  --shadow-elevated: 0 8px 24px -6px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 @layer base {
@@ -69,8 +77,53 @@
     cursor: not-allowed;
   }
 
-  /* Consistent iOS Safari date input sizing and width */
-  input[type="date"] {
+  /* Consistent form input appearance, recessed dark fill, and crisp focus ring */
+  input[type="text"],
+  input[type="number"],
+  input[type="search"],
+  input[type="date"],
+  input[type="month"],
+  textarea {
+    background-color: var(--surface-subtle);
+    border-color: var(--border-strong);
+    transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  }
+
+  input[type="text"]:hover:not(:disabled),
+  input[type="number"]:hover:not(:disabled),
+  input[type="search"]:hover:not(:disabled),
+  input[type="date"]:hover:not(:disabled),
+  input[type="month"]:hover:not(:disabled),
+  textarea:hover:not(:disabled) {
+    border-color: var(--text-muted);
+  }
+
+  input[type="text"]:focus,
+  input[type="number"]:focus,
+  input[type="search"]:focus,
+  input[type="date"]:focus,
+  input[type="month"]:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent-text);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  /* Clean numeric money inputs without browser spinner arrows */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+
+  /* Consistent iOS Safari date & month input sizing and dark calendar icon */
+  input[type="date"],
+  input[type="month"] {
     -webkit-appearance: none;
     appearance: none;
     display: block;
@@ -80,6 +133,7 @@
     min-height: 44px;
     height: 44px;
     line-height: 1.25;
+    color-scheme: dark;
   }
 
   /* Visible keyboard focus ring */
@@ -91,26 +145,83 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv01" 1;
 }
 
-/* Frosted glass reserved strictly for top bar and mobile bottom nav */
+.page-title {
+  width: 100%;
+  text-align: center;
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+}
+
+@media (min-width: 640px) {
+  .page-title {
+    font-size: 1.875rem;
+  }
+}
+
+.section-title {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+}
+
+@media (min-width: 640px) {
+  .section-title {
+    font-size: 1rem;
+  }
+}
+
+.eyebrow-label {
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.metric-value {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv01" 1;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle dark translucent chrome reserved strictly for top bar and mobile bottom nav */
 .glass-chrome {
   background-color: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-color: var(--glass-border);
 }
 
 .surface-card {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: 20px;
 }
 
 .surface-card-elevated {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 24px;
+  border-radius: 22px;
   box-shadow: var(--shadow-card);
 }
 

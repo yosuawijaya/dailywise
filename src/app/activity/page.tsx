@@ -18,8 +18,6 @@ import { buildTransactionsCsv } from "@/lib/backup";
 import { formatMoney, getMinorUnitFactor } from "@/lib/currency";
 import { formatDisplayDate, getTodayISO } from "@/lib/date";
 import {
-  INCOME_CATEGORIES,
-  TRANSACTION_CATEGORIES,
   type Transaction,
   type TransactionCategory,
   type TransactionType,
@@ -31,7 +29,15 @@ import { TransactionFormModal } from "@/components/transactions/TransactionFormM
 import { useToast } from "@/components/providers/AppProviders";
 
 export default function ActivityPage() {
-  const { isLoading, budgets, budgetsById, transactions, settings } = useDailywiseData();
+  const {
+    isLoading,
+    budgets,
+    budgetsById,
+    transactions,
+    expenseCategories,
+    incomeCategories,
+    settings,
+  } = useDailywiseData();
   const { showToast } = useToast();
 
   const [budgetFilter, setBudgetFilter] = React.useState<string>("all");
@@ -58,6 +64,7 @@ export default function ActivityPage() {
         const match =
           tx.description.toLowerCase().includes(q) ||
           tx.category.toLowerCase().includes(q) ||
+          (tx.notes?.toLowerCase().includes(q) ?? false) ||
           bName.includes(q);
         if (!match) return false;
       }
@@ -101,23 +108,19 @@ export default function ActivityPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Activity</h1>
-        <LoadingState label="Loading transaction history..." />
+      <div className="max-w-[920px] mx-auto space-y-6">
+        <h1 className="page-title">Activity</h1>
+        <LoadingState label="Loading activity..." />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-            Activity
-          </h1>
-        </div>
+    <div className="max-w-[920px] mx-auto space-y-6">
+      <header className="space-y-4">
+        <h1 className="page-title">Activity</h1>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
           {filtered.length > 0 && (
             <Button variant="secondary" onClick={handleExportCsv}>
               <Download className="h-4 w-4" aria-hidden="true" />
@@ -136,7 +139,7 @@ export default function ActivityPage() {
             <span>Add Transaction</span>
           </Button>
         </div>
-      </div>
+      </header>
 
       {/* Filters */}
       <section aria-label="Filter transactions" className="surface-card p-4 sm:p-5 space-y-3.5">
@@ -210,7 +213,7 @@ export default function ActivityPage() {
               options={[
                 { value: "all", label: "All Categories" },
                 ...Array.from(
-                  new Set<TransactionCategory>([...TRANSACTION_CATEGORIES, ...INCOME_CATEGORIES])
+                  new Set<string>([...expenseCategories, ...incomeCategories])
                 ).map((cat) => ({
                   value: cat,
                   label: cat,

@@ -50,16 +50,24 @@ export function CustomSelect<T extends string = string>({
     };
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
       }
     };
     document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleKey);
+    window.addEventListener("keydown", handleKey, true);
     return () => {
       document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleKey);
+      window.removeEventListener("keydown", handleKey, true);
     };
   }, [open]);
+
+  React.useEffect(() => {
+    if (!open || activeIndex < 0 || !listRef.current) return;
+    const item = listRef.current.children[activeIndex] as HTMLElement | undefined;
+    item?.scrollIntoView?.({ block: "nearest" });
+  }, [open, activeIndex]);
 
   const openMenu = () => {
     if (disabled) return;
@@ -109,7 +117,7 @@ export function CustomSelect<T extends string = string>({
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
         className={cn(
-          "w-full min-h-[44px] rounded-[14px] border bg-[var(--surface)] px-3.5 text-left text-sm text-[var(--text-primary)] flex items-center justify-between gap-2 transition-all duration-150",
+          "w-full min-h-[44px] rounded-[14px] border bg-[var(--surface-subtle)] px-3.5 text-left text-sm text-[var(--text-primary)] flex items-center justify-between gap-2 transition-all duration-150",
           open
             ? "border-[var(--accent-text)] ring-2 ring-[var(--accent-soft)]"
             : "border-[var(--border-strong)] hover:border-[var(--text-muted)]",
@@ -151,7 +159,7 @@ export function CustomSelect<T extends string = string>({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute left-0 right-0 z-40 mt-1.5 max-h-64 overflow-y-auto rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-elevated)]"
+            className="absolute left-0 right-0 z-40 mt-1.5 max-h-64 overflow-y-auto rounded-[16px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-1.5 shadow-[var(--shadow-elevated)]"
           >
             {options.map((opt, idx) => {
               const isSelected = opt.value === value;

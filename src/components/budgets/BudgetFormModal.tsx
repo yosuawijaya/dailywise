@@ -9,7 +9,15 @@ import { createBudget, updateBudget } from "@/lib/db";
 import { CURRENCY_LIST, fromMinorUnits, toMinorUnits } from "@/lib/currency";
 import { ALL_WEEKDAYS, WEEKDAY_LABELS, addDaysISO, countActiveDaysInRange, getTodayISO } from "@/lib/date";
 import { CARD_THEME_LIST } from "@/lib/cardThemes";
-import type { Budget, BudgetCardThemeId, CurrencyCode, Weekday } from "@/types/domain";
+import {
+  ACCOUNT_TYPE_OPTIONS,
+  type AccountType,
+  type Budget,
+  type BudgetCardThemeId,
+  type CurrencyCode,
+  type ReserveMethod,
+  type Weekday,
+} from "@/types/domain";
 import { useToast } from "@/components/providers/AppProviders";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +53,9 @@ function BudgetFormModalInner({
   const today = getTodayISO();
 
   const [name, setName] = React.useState(editingBudget?.name ?? "");
+  const [accountType, setAccountType] = React.useState<AccountType>(
+    editingBudget?.accountType ?? "cash"
+  );
   const [description, setDescription] = React.useState(editingBudget?.description ?? "");
   const [currency, setCurrency] = React.useState<CurrencyCode>(
     editingBudget?.currency ?? defaultCurrency
@@ -59,8 +70,16 @@ function BudgetFormModalInner({
   const [activeDays, setActiveDays] = React.useState<Weekday[]>(
     editingBudget?.activeDays ?? [1, 2, 3, 4, 5, 6, 0]
   );
+  const [reserveMethod, setReserveMethod] = React.useState<ReserveMethod>(
+    editingBudget?.reserveMethod ?? "percentage"
+  );
   const [reservePct, setReservePct] = React.useState(
     String(editingBudget?.reservePercentage ?? defaultReservePercentage)
+  );
+  const [reserveFixedInput, setReserveFixedInput] = React.useState(
+    editingBudget?.reserveFixedAmount
+      ? String(fromMinorUnits(editingBudget.reserveFixedAmount, editingBudget.currency))
+      : ""
   );
   const [cardTheme, setCardTheme] = React.useState<BudgetCardThemeId>(
     editingBudget?.cardTheme ?? "obsidian"
@@ -104,24 +123,43 @@ function BudgetFormModalInner({
     }
 
     const parsedReserve = Number(reservePct);
-    if (!Number.isFinite(parsedReserve) || parsedReserve < 0 || parsedReserve > 100) {
+    if (
+      reserveMethod === "percentage" &&
+      (!Number.isFinite(parsedReserve) || parsedReserve < 0 || parsedReserve > 100)
+    ) {
       setError("Reserve percentage must be between 0% and 100%.");
+      return;
+    }
+
+    const parsedFixedReserve = Number(reserveFixedInput || "0");
+    if (
+      reserveMethod === "fixed" &&
+      (!Number.isFinite(parsedFixedReserve) || parsedFixedReserve < 0)
+    ) {
+      setError("Fixed reserve amount must be zero or greater.");
       return;
     }
 
     setSubmitting(true);
     try {
       const minorTotal = toMinorUnits(parsedAmount, currency);
+      const minorFixedReserve = toMinorUnits(
+        reserveMethod === "fixed" ? parsedFixedReserve : 0,
+        currency
+      );
       if (editingBudget) {
         await updateBudget(editingBudget.id, {
           name: trimmedName,
+          accountType,
           description: description.trim(),
           currency,
           totalAmount: minorTotal,
           startDate,
           endDate,
           activeDays,
-          reservePercentage: parsedReserve,
+          reserveMethod,
+          reservePercentage: reserveMethod === "percentage" ? parsedReserve : editingBudget.reservePercentage,
+          reserveFixedAmount: minorFixedReserve,
           cardTheme,
           isDefault,
         });
@@ -130,13 +168,16 @@ function BudgetFormModalInner({
       } else {
         const created = await createBudget({
           name: trimmedName,
+          accountType,
           description: description.trim(),
           currency,
           totalAmount: minorTotal,
           startDate,
           endDate,
           activeDays,
-          reservePercentage: parsedReserve,
+          reserveMethod,
+          reservePercentage: reserveMethod === "percentage" ? parsedReserve : defaultReservePercentage,
+          reserveFixedAmount: minorFixedReserve,
           cardTheme,
           isDefault,
         });
@@ -155,12 +196,7 @@ function BudgetFormModalInner({
     <Modal
       open={open}
       onClose={onClose}
-      title={isEditing ? "Edit Budget" : "New Budget"}
-      description={
-        isEditing
-          ? "Changes recalculate your scenarios and daily spending immediately."
-          : "Create an independent budget with its own currency, active days, and reserve."
-      }
+      title={isEditing ? "Edit Wallet" : "New Wallet"}
       maxWidthClass="max-w-xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -173,19 +209,36 @@ function BudgetFormModalInner({
           </div>
         )}
 
-        <div>
-          <label htmlFor="budget-name" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
-            Budget Name
-          </label>
-          <input
-            id="budget-name"
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., School Budget, Weekly Allowance"
-            className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label htmlFor="budget-name" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+              Wallet Name
+            </label>
+            <input
+              id="budget-name"
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Main Bank, Daily Cash"
+              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="budget-account-type" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+              Account Type
+            </label>
+            <CustomSelect
+              id="budget-account-type"
+              value={accountType}
+              onChange={(val) => setAccountType(val as AccountType)}
+              options={ACCOUNT_TYPE_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              }))}
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -287,43 +340,82 @@ function BudgetFormModalInner({
           </div>
         </div>
 
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label htmlFor="budget-reserve" className="text-sm font-medium text-[var(--text-primary)]">
-              Emergency Reserve (%)
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="budget-reserve"
+              className="text-sm font-medium text-[var(--text-primary)]"
+            >
+              Emergency Reserve
             </label>
-            <div className="flex gap-1.5">
-              {[0, 5, 10, 15, 20].map((preset) => (
+            <div className="inline-flex rounded-[10px] bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)]">
+              {(
+                [
+                  { value: "percentage", label: "Percentage (%)" },
+                  { value: "fixed", label: `Fixed (${currency})` },
+                ] as const
+              ).map((opt) => (
                 <button
-                  key={preset}
+                  key={opt.value}
                   type="button"
-                  onClick={() => setReservePct(String(preset))}
+                  onClick={() => setReserveMethod(opt.value)}
                   className={cn(
-                    "px-2.5 py-1 rounded-[8px] text-xs font-semibold border transition-colors",
-                    Number(reservePct) === preset
-                      ? "bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--accent)]"
-                      : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--surface-subtle)]"
+                    "min-h-[34px] rounded-[8px] px-2.5 text-xs font-semibold transition-colors",
+                    reserveMethod === opt.value
+                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   )}
                 >
-                  {preset}%
+                  {opt.label}
                 </button>
               ))}
             </div>
           </div>
-          <input
-            id="budget-reserve"
-            type="number"
-            inputMode="decimal"
-            min="0"
-            max="100"
-            step="1"
-            value={reservePct}
-            onChange={(e) => setReservePct(e.target.value)}
-            className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm tabular-nums text-[var(--text-primary)]"
-          />
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Set aside from your remaining balance before dividing by active days. Set to 0% to disable.
-          </p>
+
+          {reserveMethod === "percentage" ? (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {[0, 5, 10, 15, 20].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setReservePct(String(preset))}
+                    className={cn(
+                      "min-h-[36px] px-2.5 py-1 rounded-[8px] text-xs font-semibold border transition-colors",
+                      Number(reservePct) === preset
+                        ? "bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--accent)]"
+                        : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--surface-subtle)]"
+                    )}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+              <input
+                id="budget-reserve"
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max="100"
+                step="1"
+                value={reservePct}
+                onChange={(e) => setReservePct(e.target.value)}
+                className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm tabular-nums text-[var(--text-primary)]"
+              />
+            </>
+          ) : (
+            <input
+              id="budget-reserve"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={reserveFixedInput}
+              onChange={(e) => setReserveFixedInput(e.target.value)}
+              placeholder="150"
+              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          )}
         </div>
 
         <div>

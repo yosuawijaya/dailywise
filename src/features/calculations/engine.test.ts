@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { aggregateByCurrency, calculateBudget } from "./engine";
-import type { Budget, Expense, Transaction } from "@/types/domain";
+import {
+  aggregateByCurrency,
+  calculateBudget,
+  calculateCategoryLimit,
+  calculateMonthlyBudget,
+} from "./engine";
+import type { Budget, CategoryLimit, Expense, MonthlyBudget, Transaction } from "@/types/domain";
 import { toMinorUnits } from "@/lib/currency";
 
 function makeBudget(overrides: Partial<Budget> = {}): Budget {
@@ -287,5 +292,251 @@ describe("Dailywise Calculation Engine", () => {
     expect(result.actualExpenses).toBe(10000);
     expect(result.currentBalance).toBe(20000);
     expect(result.safeDailyBudget).toBe(5000);
+  });
+
+  it("moves balance via same-currency transfers without counting as income or expense", () => {
+    const source = makeBudget({
+      id: "b-src",
+      name: "Bank",
+      currency: "HKD",
+      totalAmount: 50000, // HK$500
+      reservePercentage: 0,
+    });
+    const dest = makeBudget({
+      id: "b-dst",
+      name: "Savings",
+      currency: "HKD",
+      totalAmount: 10000, // HK$100
+      reservePercentage: 0,
+    });
+
+    const transfers = [
+      {
+        id: "tr-1",
+        fromBudgetId: source.id,
+        toBudgetId: dest.id,
+        amount: 15000, // HK$150
+        currency: "HKD" as const,
+        date: "2026-12-02",
+        notes: "Monthly savings",
+        createdAt: "2026-12-02T00:00:00.000Z",
+        updatedAt: "2026-12-02T00:00:00.000Z",
+      },
+      // Mismatched currency transfer must be ignored by engine guard
+      {
+        id: "tr-bad-currency",
+        fromBudgetId: source.id,
+        toBudgetId: dest.id,
+        amount: 99900,
+        currency: "USD" as const,
+        date: "2026-12-02",
+        createdAt: "2026-12-02T00:00:00.000Z",
+        updatedAt: "2026-12-02T00:00:00.000Z",
+      },
+    ];
+
+    const srcCalc = calculateBudget({
+      budget: source,
+      expenses: [],
+      transactions: [],
+      transfers,
+      asOfDate: "2026-12-02",
+    });
+    const dstCalc = calculateBudget({
+      budget: dest,
+      expenses: [],
+      transactions: [],
+      transfers,
+      asOfDate: "2026-12-02",
+    });
+
+    // Source: 500 - 150 = 350; 350 / 4 = 87.5 -> floor 87
+    expect(srcCalc.transfersOut).toBe(15000);
+    expect(srcCalc.transfersIn).toBe(0);
+    expect(srcCalc.totalIncome).toBe(0);
+    expect(srcCalc.actualExpenses).toBe(0);
+    expect(srcCalc.currentBalance).toBe(35000);
+    expect(srcCalc.safeDailyBudget).toBe(8700);
+
+    // Destination: 100 + 150 = 250; 250 / 4 = 62.5 -> floor 62
+    expect(dstCalc.transfersIn).toBe(15000);
+    expect(dstCalc.transfersOut).toBe(0);
+    expect(dstCalc.totalIncome).toBe(0);
+    expect(dstCalc.actualExpenses).toBe(0);
+    expect(dstCalc.currentBalance).toBe(25000);
+    expect(dstCalc.safeDailyBudget).toBe(6200);
+
+    // Combined net worth is unchanged (500 + 100 = 600), no double-counting
+    const grouped = aggregateByCurrency([source, dest], {
+      [source.id]: srcCalc,
+      [dest.id]: dstCalc,
+    });
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].totalCurrentBalance).toBe(60000);
+    expect(grouped[0].totalActualExpenses).toBe(0);
+  });
+
+  it("supports fixed-amount reserve and caps reserve safely when balance is insufficient", () => {
+    const budget = makeBudget({
+      totalAmount: 50000, // HK$500
+      reserveMethod: "fixed",
+      reservePercentage: 10,
+      reserveFixedAmount: 10000, // HK$100 fixed reserve
+    });
+
+    // 500 - 100 = 400 spendable / 4 days = HK$100/day
+    const normal = calculateBudget({
+      budget,
+      expenses: [],
+      transactions: [],
+      asOfDate: "2026-12-02",
+    });
+    expect(normal.reserveMethod).toBe("fixed");
+    expect(normal.scenarios.high.reserveAmount).toBe(10000);
+    expect(normal.scenarios.high.spendableAmount).toBe(40000);
+    expect(normal.safeDailyBudget).toBe(10000);
+
+    // Fixed reserve HK$800 > HK$500 balance -> capped at HK$500, spendable = 0, daily = 0
+    const capped = calculateBudget({
+      budget: { ...budget, reserveFixedAmount: 80000 },
+      expenses: [],
+      transactions: [],
+      asOfDate: "2026-12-02",
+    });
+    expect(capped.scenarios.high.reserveAmount).toBe(50000);
+    expect(capped.scenarios.high.spendableAmount).toBe(0);
+    expect(capped.safeDailyBudget).toBe(0);
+  });
+
+  it("calculates current and historical monthly budgets isolated by period and currency", () => {
+    const usdWallet = makeBudget({ id: "w-usd", currency: "USD", totalAmount: 200000 });
+    const hkdWallet = makeBudget({ id: "w-hkd", currency: "HKD", totalAmount: 200000 });
+    const budgetsById = { [usdWallet.id]: usdWallet, [hkdWallet.id]: hkdWallet };
+
+    const txs: Transaction[] = [
+      {
+        id: "t1",
+        budgetId: usdWallet.id,
+        expenseId: null,
+        amount: 30000, // -$300 in Dec
+        category: "Food",
+        type: "expense",
+        description: "Groceries",
+        date: "2026-12-05",
+        createdAt: "2026-12-05T00:00:00.000Z",
+        updatedAt: "2026-12-05T00:00:00.000Z",
+      },
+      {
+        id: "t2",
+        budgetId: usdWallet.id,
+        expenseId: null,
+        amount: 50000, // +$500 income in Dec (excluded)
+        category: "Salary",
+        type: "income",
+        description: "Paycheck",
+        date: "2026-12-01",
+        createdAt: "2026-12-01T00:00:00.000Z",
+        updatedAt: "2026-12-01T00:00:00.000Z",
+      },
+      {
+        id: "t3",
+        budgetId: hkdWallet.id,
+        expenseId: null,
+        amount: 20000, // HKD expense in Dec (excluded from USD monthly budget)
+        category: "Food",
+        type: "expense",
+        description: "HK lunch",
+        date: "2026-12-05",
+        createdAt: "2026-12-05T00:00:00.000Z",
+        updatedAt: "2026-12-05T00:00:00.000Z",
+      },
+      {
+        id: "t4",
+        budgetId: usdWallet.id,
+        expenseId: null,
+        amount: 95000, // -$950 in Nov (historical over-budget month)
+        category: "Shopping",
+        type: "expense",
+        description: "Winter coat",
+        date: "2026-11-18",
+        createdAt: "2026-11-18T00:00:00.000Z",
+        updatedAt: "2026-11-18T00:00:00.000Z",
+      },
+    ];
+
+    const decBudget: MonthlyBudget = {
+      id: "mb-dec",
+      period: "2026-12",
+      currency: "USD",
+      allocatedAmount: 100000, // $1,000
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    const novBudget: MonthlyBudget = {
+      id: "mb-nov",
+      period: "2026-11",
+      currency: "USD",
+      allocatedAmount: 80000, // $800
+      createdAt: "2026-11-01T00:00:00.000Z",
+      updatedAt: "2026-11-01T00:00:00.000Z",
+    };
+
+    const decCalc = calculateMonthlyBudget(decBudget, txs, budgetsById);
+    expect(decCalc.actualExpenses).toBe(30000);
+    expect(decCalc.remainingAmount).toBe(70000);
+    expect(decCalc.utilizationPercentage).toBe(30);
+    expect(decCalc.isOverBudget).toBe(false);
+    expect(decCalc.exceededAmount).toBe(0);
+
+    const novCalc = calculateMonthlyBudget(novBudget, txs, budgetsById);
+    expect(novCalc.actualExpenses).toBe(95000);
+    expect(novCalc.remainingAmount).toBe(-15000);
+    expect(novCalc.utilizationPercentage).toBe(119);
+    expect(novCalc.isOverBudget).toBe(true);
+    expect(novCalc.exceededAmount).toBe(15000);
+  });
+
+  it("evaluates category spending limit safe, warning, and exceeded statuses", () => {
+    const usdWallet = makeBudget({ id: "w-usd", currency: "USD" });
+    const budgetsById = { [usdWallet.id]: usdWallet };
+
+    const foodLimit: CategoryLimit = {
+      id: "cl-food",
+      period: "2026-12",
+      currency: "USD",
+      category: "Food",
+      limitAmount: 20000, // $200
+      warningThreshold: 80,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+
+    const makeFoodTx = (amount: number): Transaction => ({
+      id: `tx-${amount}`,
+      budgetId: usdWallet.id,
+      expenseId: null,
+      amount,
+      category: "Food",
+      type: "expense",
+      description: "Meal",
+      date: "2026-12-03",
+      createdAt: "2026-12-03T00:00:00.000Z",
+      updatedAt: "2026-12-03T00:00:00.000Z",
+    });
+
+    const safe = calculateCategoryLimit(foodLimit, [makeFoodTx(10000)], budgetsById);
+    expect(safe.status).toBe("safe");
+    expect(safe.utilizationPercentage).toBe(50);
+    expect(safe.remainingAmount).toBe(10000);
+
+    const warning = calculateCategoryLimit(foodLimit, [makeFoodTx(17000)], budgetsById);
+    expect(warning.status).toBe("warning");
+    expect(warning.utilizationPercentage).toBe(85);
+    expect(warning.remainingAmount).toBe(3000);
+
+    const exceeded = calculateCategoryLimit(foodLimit, [makeFoodTx(22000)], budgetsById);
+    expect(exceeded.status).toBe("exceeded");
+    expect(exceeded.utilizationPercentage).toBe(110);
+    expect(exceeded.remainingAmount).toBe(-2000);
   });
 });

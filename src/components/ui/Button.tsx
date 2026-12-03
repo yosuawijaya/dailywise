@@ -12,15 +12,15 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", type = "button", ...props }, ref) => {
     const variantStyles: Record<NonNullable<ButtonProps["variant"]>, string> = {
       primary:
-        "bg-[var(--text-primary)] text-[var(--surface)] hover:opacity-90 active:scale-[0.99] border border-transparent",
+        "bg-[var(--text-primary)] text-[var(--bg)] hover:opacity-90 active:scale-[0.99] border border-transparent",
       accent:
-        "bg-[#2D5CA8] text-white hover:bg-[#244C8C] active:scale-[0.99] border border-transparent",
+        "bg-[#3B6CC0] text-white hover:bg-[#315CA6] active:scale-[0.99] border border-transparent",
       secondary:
-        "bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] active:scale-[0.99]",
+        "bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] active:scale-[0.99]",
       ghost:
         "bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] border border-transparent",
       danger:
-        "bg-[#B23339] text-white hover:bg-[#992A30] active:scale-[0.99] border border-transparent",
+        "bg-[#C44247] text-white hover:bg-[#AA363B] active:scale-[0.99] border border-transparent",
     };
 
     const sizeStyles: Record<NonNullable<ButtonProps["size"]>, string> = {

@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  Activity,
   BarChart3,
+  CalendarRange,
   Settings,
   Wallet,
   WifiOff,
@@ -15,15 +15,15 @@ import { cn } from "@/lib/utils";
 
 const DESKTOP_NAV = [
   { href: "/", label: "Wallet", shortLabel: "Wallet", icon: Wallet },
-  { href: "/activity", label: "Activity", shortLabel: "Activity", icon: Activity },
   { href: "/insights", label: "Insights", shortLabel: "Insights", icon: BarChart3 },
+  { href: "/planning", label: "Planning", shortLabel: "Planning", icon: CalendarRange },
   { href: "/settings", label: "Settings", shortLabel: "Settings", icon: Settings },
 ] as const;
 
 const MOBILE_NAV = [
   { href: "/", label: "Wallet", icon: Wallet },
-  { href: "/activity", label: "Activity", icon: Activity },
   { href: "/insights", label: "Insights", icon: BarChart3 },
+  { href: "/planning", label: "Planning", icon: CalendarRange },
   { href: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
@@ -82,7 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <motion.span
                       layoutId="desktop-nav-pill"
                       transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                      className="absolute inset-0 rounded-[12px] bg-[var(--surface)] shadow-[0_1px_3px_rgba(23,25,30,0.08)] border border-[var(--border)]"
+                      className="absolute inset-0 rounded-[12px] bg-[var(--surface-elevated)] border border-[var(--border-strong)]"
                       aria-hidden="true"
                     />
                   )}
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main
         id="main-content"
-        className="flex-1 min-w-0 w-full max-w-[1160px] mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-8 pb-[calc(6.25rem+env(safe-area-inset-bottom))] md:pb-14"
+        className="flex-1 min-w-0 w-full max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(1.25rem+env(safe-area-inset-top))] md:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-16"
       >
         {isOffline && (
           <div className="md:hidden mb-3 flex justify-end">
@@ -142,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-30 glass-chrome border-t shadow-[0_-2px_16px_rgba(23,25,30,0.06)] pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-30 glass-chrome border-t pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-4 h-[68px] px-2">
           {MOBILE_NAV.map((item) => {

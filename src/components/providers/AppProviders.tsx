@@ -26,7 +26,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
 
   React.useEffect(() => {
-    document.documentElement.classList.remove("dark");
+    document.documentElement.classList.add("dark");
     ensureSettings().catch(() => {});
   }, []);
 

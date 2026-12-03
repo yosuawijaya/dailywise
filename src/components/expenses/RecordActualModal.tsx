@@ -86,8 +86,8 @@ function RecordActualModalInner({
       title={`Record Actual: ${expense.name}`}
       description={
         expense.totalOccurrences > 1
-          ? `Occurrence ${nextOccurrence} of ${expense.totalOccurrences}. Recording removes this occurrence from future estimates.`
-          : "Marks this planned expense as paid and removes it from future obligations."
+          ? `Occurrence ${nextOccurrence} of ${expense.totalOccurrences}`
+          : undefined
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">

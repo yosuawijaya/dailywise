@@ -4,7 +4,9 @@ import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
+  Archive,
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
@@ -18,6 +20,7 @@ import {
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { WalletCard } from "@/components/wallet/WalletCard";
+import { TransferModal } from "@/components/wallet/TransferModal";
 import { CalculationBreakdown } from "@/components/dashboard/CalculationBreakdown";
 import { BudgetFormModal } from "@/components/budgets/BudgetFormModal";
 import { ExpenseFormModal } from "@/components/expenses/ExpenseFormModal";
@@ -26,7 +29,13 @@ import { TransactionFormModal } from "@/components/transactions/TransactionFormM
 import { MonthlyReportModal } from "@/components/reports/MonthlyReportModal";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
 import { useToast } from "@/components/providers/AppProviders";
-import { deleteExpense, deleteTransaction } from "@/lib/db";
+import {
+  archiveBudget,
+  deleteBudgetCascade,
+  deleteExpense,
+  deleteTransaction,
+  deleteTransfer,
+} from "@/lib/db";
 import { formatMoney } from "@/lib/currency";
 import { formatShortDate, getTodayISO } from "@/lib/date";
 import { getRemainingOccurrences } from "@/features/calculations/engine";
@@ -36,6 +45,7 @@ import type {
   Transaction,
   TransactionCategory,
   TransactionType,
+  Transfer,
 } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +75,7 @@ function getMonthRange(offsetMonths: number, todayISO: string): { from: string; 
 
 export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps) {
   const { showToast } = useToast();
-  const { budgets, budgetsById, expenses, transactions, settings, calculationsById } =
+  const { budgets, budgetsById, expenses, transactions, transfers, settings, calculationsById } =
     useDailywiseData();
 
   const [period, setPeriod] = React.useState<PeriodPreset>("all");
@@ -75,6 +85,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
   const [txModalOpen, setTxModalOpen] = React.useState(false);
   const [txDefaultType, setTxDefaultType] = React.useState<TransactionType>("expense");
   const [editingTx, setEditingTx] = React.useState<Transaction | null>(null);
+  const [transferOpen, setTransferOpen] = React.useState(false);
 
   const [editBudgetOpen, setEditBudgetOpen] = React.useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = React.useState(false);
@@ -100,6 +111,42 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
     () => (budget ? transactions.filter((t) => t.budgetId === budget.id) : []),
     [transactions, budget]
   );
+
+  const allBudgetTransfers = React.useMemo(
+    () =>
+      budget
+        ? transfers.filter(
+            (tr) => tr.fromBudgetId === budget.id || tr.toBudgetId === budget.id
+          )
+        : [],
+    [transfers, budget]
+  );
+
+  const filteredTransfers = React.useMemo(() => {
+    if (period === "all") return allBudgetTransfers;
+    if (period === "this_month") {
+      const { from, to } = getMonthRange(0, today);
+      return allBudgetTransfers.filter((tr) => tr.date >= from && tr.date <= to);
+    }
+    if (period === "last_month") {
+      const { from, to } = getMonthRange(-1, today);
+      return allBudgetTransfers.filter((tr) => tr.date >= from && tr.date <= to);
+    }
+    if (period === "this_year") {
+      const yearPrefix = today.slice(0, 4);
+      return allBudgetTransfers.filter((tr) => tr.date.startsWith(yearPrefix));
+    }
+    return allBudgetTransfers.filter((tr) => {
+      if (customFrom && tr.date < customFrom) return false;
+      if (customTo && tr.date > customTo) return false;
+      return true;
+    });
+  }, [allBudgetTransfers, period, customFrom, customTo, today]);
+
+  const handleDeleteTransfer = async (tr: Transfer) => {
+    await deleteTransfer(tr.id);
+    showToast("Transfer deleted");
+  };
 
   const filteredTxs = React.useMemo(() => {
     if (period === "all") return allBudgetTxs;
@@ -177,6 +224,28 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
     showToast(`Removed planned expense "${exp.name}"`);
   };
 
+  const handleArchiveAccount = async () => {
+    if (!window.confirm(`Archive "${budget.name}"? You can restore it anytime in Settings.`)) {
+      return;
+    }
+    onClose();
+    await archiveBudget(budget.id);
+    showToast(`Archived "${budget.name}"`);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (
+      !window.confirm(
+        `Permanently delete "${budget.name}" and all its transactions, planned expenses, and transfers?`
+      )
+    ) {
+      return;
+    }
+    onClose();
+    await deleteBudgetCascade(budget.id);
+    showToast(`Deleted "${budget.name}"`);
+  };
+
   return (
     <>
       <Modal
@@ -185,15 +254,38 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
         title={budget.name}
         description={`${budget.currency} wallet`}
         headerAction={
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setEditBudgetOpen(true)}
-            aria-label={`Edit ${budget.name} settings`}
-            title="Edit wallet settings"
-          >
-            <Pencil className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setEditBudgetOpen(true)}
+              aria-label={`Edit ${budget.name} settings`}
+              title="Edit wallet settings"
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            {budget.status === "active" && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={handleArchiveAccount}
+                aria-label={`Archive ${budget.name}`}
+                title="Archive wallet"
+              >
+                <Archive className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleDeleteAccount}
+              aria-label={`Delete ${budget.name}`}
+              title="Delete wallet"
+              className="text-[var(--danger-text)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
         }
         maxWidthClass="max-w-2xl"
       >
@@ -234,33 +326,43 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                 <span>Add Income</span>
               </Button>
             </div>
+
+            {budgets.length >= 2 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full min-h-[44px] px-3 gap-1.5 whitespace-nowrap"
+                onClick={() => setTransferOpen(true)}
+              >
+                <ArrowLeftRight className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
+                <span>Transfer</span>
+              </Button>
+            )}
           </div>
 
           {/* 3 Essential Lifetime Figures: Current Balance, Total Income (+), Total Expenses ($) */}
           <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface-subtle)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
             <div className="px-4 py-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                Current Balance
-              </p>
-              <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)] truncate">
+              <p className="eyebrow-label">Current Balance</p>
+              <p className="mt-1 text-lg sm:text-xl metric-value text-[var(--text-primary)] truncate">
                 {fmt(calc.currentBalance)}
               </p>
             </div>
             <div className="px-4 py-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] inline-flex items-center gap-1">
+              <p className="eyebrow-label inline-flex items-center gap-1">
                 <Plus className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
                 <span>Total Income</span>
               </p>
-              <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--success-text)] truncate">
+              <p className="mt-1 text-lg sm:text-xl metric-value text-[var(--success-text)] truncate">
                 +{fmt(calc.totalIncome)}
               </p>
             </div>
             <div className="px-4 py-3.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)] inline-flex items-center gap-1">
+              <p className="eyebrow-label inline-flex items-center gap-1">
                 <DollarSign className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
                 <span>Total Expenses</span>
               </p>
-              <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)] truncate">
+              <p className="mt-1 text-lg sm:text-xl metric-value text-[var(--text-primary)] truncate">
                 {fmt(calc.actualExpenses)}
               </p>
             </div>
@@ -487,6 +589,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                           </div>
                           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                             {formatShortDate(tx.date)} · {tx.category}
+                            {tx.notes ? ` · ${tx.notes}` : ""}
                           </p>
                         </div>
                       </div>
@@ -532,6 +635,67 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
             )}
           </section>
 
+          {filteredTransfers.length > 0 && (
+            <section aria-label="Account transfers" className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                  Transfers ({filteredTransfers.length})
+                </h3>
+              </div>
+              <ul className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)] overflow-hidden">
+                {filteredTransfers.map((tr) => {
+                  const isIncoming = tr.toBudgetId === budget.id;
+                  const peerId = isIncoming ? tr.fromBudgetId : tr.toBudgetId;
+                  const peerName = budgetsById[peerId]?.name ?? "Deleted Account";
+                  return (
+                    <li
+                      key={tr.id}
+                      className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-[var(--surface-subtle)]/50 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-[var(--accent-soft)] text-[var(--accent-text)]"
+                        >
+                          <ArrowLeftRight className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                            {isIncoming ? `From ${peerName}` : `To ${peerName}`}
+                          </p>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                            {formatShortDate(tr.date)} · Transfer
+                            {tr.notes ? ` · ${tr.notes}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between sm:justify-end gap-1 pl-12 sm:pl-0 shrink-0">
+                        <span
+                          className={cn(
+                            "text-sm font-bold tabular-nums mr-1",
+                            isIncoming ? "text-[var(--accent-text)]" : "text-[var(--text-primary)]"
+                          )}
+                        >
+                          {isIncoming ? "+" : "-"}
+                          {fmt(tr.amount)}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDeleteTransfer(tr)}
+                          aria-label="Delete transfer"
+                          className="text-[var(--danger-text)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+
           {/* Collapsible Planning Tools (Preserves Planned Expenses, Scenarios, Reserve) */}
           <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
             <div className="rounded-[16px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
@@ -546,7 +710,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                     Planned Expenses ({budgetExpenses.length})
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    {pendingPlannedCount} upcoming fixed & estimated bills
+                    {pendingPlannedCount} unpaid
                   </p>
                 </div>
                 <ChevronDown
@@ -670,7 +834,10 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                     Daily Allowance, Scenarios & Reserve
                   </p>
                   <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-                    Safe {formatMoney(calc.safeDailyBudget, budget.currency, { showDecimals: false })} / day · {calc.reservePercentage}% reserve
+                    Safe {formatMoney(calc.safeDailyBudget, budget.currency, { showDecimals: false })} / day ·{" "}
+                    {calc.reserveMethod === "fixed"
+                      ? `Fixed ${fmt(calc.reserveFixedAmount)}`
+                      : `${calc.reservePercentage}% reserve`}
                   </p>
                 </div>
                 <ChevronDown
@@ -773,6 +940,13 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
       <MonthlyReportModal
         open={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
+      />
+
+      <TransferModal
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        budgets={budgets}
+        defaultFromBudgetId={budget.id}
       />
     </>
   );

@@ -3,16 +3,29 @@
 import * as React from "react";
 import {
   AlertTriangle,
+  ArchiveRestore,
+  Check,
   CheckCircle2,
   Download,
   FileSpreadsheet,
   FileText,
   HardDrive,
+  Pencil,
+  Plus,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
-import { clearAllData, updateSettings } from "@/lib/db";
+import {
+  clearAllData,
+  createCustomCategory,
+  deleteBudgetCascade,
+  deleteCustomCategory,
+  restoreBudget,
+  updateCustomCategory,
+  updateSettings,
+} from "@/lib/db";
 import { clearDemoData, hasDemoData, loadDemoData, resetDemoData } from "@/lib/demoData";
 import {
   buildTransactionsCsv,
@@ -23,7 +36,13 @@ import {
 } from "@/lib/backup";
 import { CURRENCY_LIST } from "@/lib/currency";
 import { getTodayISO } from "@/lib/date";
-import type { CurrencyCode, NumberFormatPreference } from "@/types/domain";
+import {
+  INCOME_CATEGORIES,
+  TRANSACTION_CATEGORIES,
+  type CurrencyCode,
+  type CustomCategory,
+  type NumberFormatPreference,
+} from "@/types/domain";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { MonthlyReportModal } from "@/components/reports/MonthlyReportModal";
@@ -33,11 +52,24 @@ import { useToast } from "@/components/providers/AppProviders";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
-  const { isLoading, settings, budgets, budgetsById, transactions } = useDailywiseData();
+  const {
+    isLoading,
+    settings,
+    budgets,
+    archivedBudgets,
+    budgetsById,
+    transactions,
+    customCategories,
+  } = useDailywiseData();
   const { showToast } = useToast();
 
   const [reserveDraft, setReserveDraft] = React.useState<string | null>(null);
   const reserveInput = reserveDraft ?? String(settings.defaultReservePercentage);
+  const [catTab, setCatTab] = React.useState<"expense" | "income">("expense");
+  const [newCatName, setNewCatName] = React.useState("");
+  const [editingCatId, setEditingCatId] = React.useState<string | null>(null);
+  const [editingCatName, setEditingCatName] = React.useState("");
+  const [catBusy, setCatBusy] = React.useState(false);
   const [restorePreview, setRestorePreview] = React.useState<BackupValidationResult | null>(null);
   const [restoring, setRestoring] = React.useState(false);
   const [clearModalOpen, setClearModalOpen] = React.useState(false);
@@ -49,8 +81,8 @@ export default function SettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Settings</h1>
+      <div className="max-w-[780px] mx-auto space-y-6">
+        <h1 className="page-title">Settings</h1>
         <LoadingState label="Loading settings..." />
       </div>
     );
@@ -147,17 +179,67 @@ export default function SettingsPage() {
     }
   };
 
+  const defaultCategoriesForTab =
+    catTab === "expense" ? TRANSACTION_CATEGORIES : INCOME_CATEGORIES;
+  const customCategoriesForTab = customCategories.filter((c) => c.kind === catTab);
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newCatName.trim();
+    if (!trimmed) return;
+    setCatBusy(true);
+    try {
+      await createCustomCategory({ name: trimmed, kind: catTab });
+      setNewCatName("");
+      showToast(`Added "${trimmed}" category`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to add category", "error");
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  const handleSaveEditCategory = async (cat: CustomCategory) => {
+    const trimmed = editingCatName.trim();
+    if (!trimmed) return;
+    setCatBusy(true);
+    try {
+      await updateCustomCategory(cat.id, { name: trimmed });
+      setEditingCatId(null);
+      setEditingCatName("");
+      showToast(`Updated category to "${trimmed}"`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to update category", "error");
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: CustomCategory) => {
+    setCatBusy(true);
+    try {
+      await deleteCustomCategory(cat.id);
+      if (editingCatId === cat.id) {
+        setEditingCatId(null);
+        setEditingCatName("");
+      }
+      showToast(`Deleted "${cat.name}" category`);
+    } catch {
+      showToast("Failed to delete category", "error");
+    } finally {
+      setCatBusy(false);
+    }
+  };
+
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-          Settings
-        </h1>
-      </div>
+    <div className="max-w-[780px] mx-auto space-y-6">
+      <header>
+        <h1 className="page-title">Settings</h1>
+      </header>
 
       {/* Budget Defaults */}
       <section className="surface-card p-5 sm:p-6 space-y-5">
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">Budget Defaults</h2>
+        <h2 className="section-title">Budget Defaults</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -205,9 +287,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="surface-card p-5 sm:p-6 space-y-5">
-        <h2 className="text-base font-semibold text-[var(--text-primary)]">
-          Number Formatting
-        </h2>
+        <h2 className="section-title">Number Formatting</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -241,7 +321,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex items-center">
-            <label className="flex items-center gap-2.5 text-sm text-[var(--text-primary)]">
+            <label className="inline-flex items-center gap-2.5 min-h-[44px] text-sm text-[var(--text-primary)]">
               <input
                 type="checkbox"
                 checked={settings.preferences.showDecimals}
@@ -254,16 +334,159 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      {/* Categories Management */}
+      <section className="surface-card p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="section-title">Categories</h2>
+          <div
+            role="tablist"
+            aria-label="Category type"
+            className="inline-flex rounded-[12px] bg-[var(--surface-subtle)] p-1 border border-[var(--border)]"
+          >
+            {(["expense", "income"] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                role="tab"
+                aria-selected={catTab === kind}
+                onClick={() => {
+                  setCatTab(kind);
+                  setEditingCatId(null);
+                }}
+                className={cn(
+                  "min-h-[44px] rounded-[9px] px-3.5 text-xs font-semibold capitalize transition-colors",
+                  catTab === kind
+                    ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-sm"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                {kind}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-[var(--text-secondary)]">Default</p>
+          <div className="flex flex-wrap gap-1.5">
+            {defaultCategoriesForTab.map((cat) => (
+              <span
+                key={cat}
+                className="inline-flex items-center rounded-full bg-[var(--surface-subtle)] border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)]"
+              >
+                {cat}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+          <p className="text-xs font-medium text-[var(--text-secondary)]">
+            Custom ({customCategoriesForTab.length})
+          </p>
+
+          {customCategoriesForTab.length > 0 && (
+            <ul className="divide-y divide-[var(--border)] rounded-[14px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+              {customCategoriesForTab.map((cat) => {
+                const isEditing = editingCatId === cat.id;
+                return (
+                  <li
+                    key={cat.id}
+                    className="flex items-center justify-between gap-2 px-3.5 py-2 min-h-[48px]"
+                  >
+                    {isEditing ? (
+                      <div className="flex flex-1 items-center gap-2">
+                        <input
+                          type="text"
+                          value={editingCatName}
+                          onChange={(e) => setEditingCatName(e.target.value)}
+                          aria-label="Edit category name"
+                          className="flex-1 min-h-[38px] rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text-primary)]"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveEditCategory(cat);
+                            } else if (e.key === "Escape") {
+                              setEditingCatId(null);
+                            }
+                          }}
+                        />
+                        <Button
+                          size="icon"
+                          variant="primary"
+                          disabled={catBusy}
+                          onClick={() => handleSaveEditCategory(cat)}
+                          aria-label="Save category name"
+                        >
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={catBusy}
+                          onClick={() => setEditingCatId(null)}
+                          aria-label="Cancel edit"
+                        >
+                          <X className="h-4 w-4" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="text-sm font-medium text-[var(--text-primary)] truncate">
+                          {cat.name}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={catBusy}
+                            onClick={() => {
+                              setEditingCatId(cat.id);
+                              setEditingCatName(cat.name);
+                            }}
+                            aria-label={`Edit ${cat.name}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={catBusy}
+                            onClick={() => handleDeleteCategory(cat)}
+                            aria-label={`Delete ${cat.name}`}
+                            className="text-[var(--danger-text)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <form onSubmit={handleAddCategory} className="flex items-center gap-2">
+            <input
+              type="text"
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              placeholder={`New ${catTab} category (e.g., ${catTab === "expense" ? "Coffee, Pets" : "Dividends, Bonus"})`}
+              aria-label={`New ${catTab} category name`}
+              className="flex-1 min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+            <Button type="submit" variant="secondary" disabled={catBusy || !newCatName.trim()}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Add</span>
+            </Button>
+          </form>
+        </div>
+      </section>
+
       {/* Backup & Restore */}
       <section className="surface-card p-5 sm:p-6 space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            Backup, Restore & Export
-          </h2>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Export JSON backups, CSV transactions, or A4 PDF financial statements.
-          </p>
-        </div>
+        <h2 className="section-title">Backup, Restore & Export</h2>
 
         <div className="flex flex-wrap gap-2.5">
           <Button variant="primary" onClick={handleExportJson}>
@@ -293,8 +516,8 @@ export default function SettingsPage() {
         </div>
 
         {/* Local-first storage notice (PRD 9.3) */}
-        <div className="rounded-[16px] bg-[var(--surface-subtle)] p-4 flex items-start gap-3 text-xs text-[var(--text-secondary)]">
-          <HardDrive className="h-4.5 w-4.5 shrink-0 text-[var(--accent-text)] mt-0.5" aria-hidden="true" />
+        <div className="pt-3.5 border-t border-[var(--border)] flex items-center gap-2.5 text-xs text-[var(--text-secondary)]">
+          <HardDrive className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden="true" />
           <p>
             <strong className="text-[var(--text-primary)]">Stored locally:</strong>{" "}
             {budgets.length} {budgets.length === 1 ? "wallet" : "wallets"} and {transactions.length}{" "}
@@ -305,15 +528,7 @@ export default function SettingsPage() {
 
       {/* Presentation Demo Data */}
       <section className="surface-card p-5 sm:p-6 space-y-3">
-        <div>
-          <h2 className="text-base font-semibold text-[var(--text-primary)]">
-            Presentation Demo Data
-          </h2>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">
-            Load realistic sample wallets, income, expenses, and multi-year history for demos.
-            Demo records stay isolated and never overwrite or delete your personal data.
-          </p>
-        </div>
+        <h2 className="section-title">Demo Data</h2>
 
         <div className="flex flex-wrap gap-2.5">
           {!demoLoaded ? (
@@ -370,6 +585,62 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+
+      {/* Danger Zone */}
+      {archivedBudgets.length > 0 && (
+        <section className="surface-card p-5 sm:p-6 space-y-3">
+          <h2 className="text-base font-semibold text-[var(--text-primary)]">
+            Archived Accounts ({archivedBudgets.length})
+          </h2>
+          <ul className="divide-y divide-[var(--border)] rounded-[14px] border border-[var(--border)] bg-[var(--surface-subtle)]/50 overflow-hidden">
+            {archivedBudgets.map((b) => (
+              <li
+                key={b.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                    {b.name}
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">{b.currency}</p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      await restoreBudget(b.id);
+                      showToast(`Restored "${b.name}"`);
+                    }}
+                  >
+                    <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+                    <span>Restore</span>
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Delete ${b.name}`}
+                    className="text-[var(--danger-text)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
+                    onClick={async () => {
+                      if (
+                        !window.confirm(
+                          `Permanently delete "${b.name}" and all its associated records?`
+                        )
+                      ) {
+                        return;
+                      }
+                      await deleteBudgetCascade(b.id);
+                      showToast(`Deleted "${b.name}"`);
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Danger Zone */}
       <section className="surface-card border-[var(--danger)]/35 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -432,6 +703,14 @@ export default function SettingsPage() {
                   <div className="flex justify-between">
                     <dt className="text-[var(--text-secondary)]">Transactions</dt>
                     <dd className="font-semibold">{restorePreview.summary?.transactionCount}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--text-secondary)]">Transfers</dt>
+                    <dd className="font-semibold">{restorePreview.summary?.transferCount ?? 0}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-[var(--text-secondary)]">Custom categories</dt>
+                    <dd className="font-semibold">{restorePreview.summary?.categoryCount ?? 0}</dd>
                   </div>
                 </dl>
 

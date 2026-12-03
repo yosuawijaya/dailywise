@@ -26,13 +26,14 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "Dailywise",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F8FA",
+  themeColor: "#0B0C0F",
+  colorScheme: "dark",
   viewportFit: "cover",
 };
 
@@ -42,8 +43,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${plusJakartaSans.variable} h-full`} suppressHydrationWarning>
-      <body className="min-h-full font-sans antialiased">
+    <html
+      lang="en"
+      className={`${plusJakartaSans.variable} dark h-full bg-[#0B0C0F] text-[#F3F5F8]`}
+      style={{ colorScheme: "dark", backgroundColor: "#0B0C0F" }}
+      suppressHydrationWarning
+    >
+      <body className="min-h-full bg-[#0B0C0F] text-[#F3F5F8] font-sans antialiased">
         <AppProviders>
           <Suspense fallback={<div className="min-h-dvh bg-[var(--bg)]" />}>
             <AppShell>{children}</AppShell>

@@ -14,6 +14,16 @@ export type CurrencyCode =
 
 export type BudgetStatus = "active" | "archived";
 
+export type AccountType = "cash" | "bank" | "ewallet" | "savings" | "custom";
+
+export const ACCOUNT_TYPE_OPTIONS: readonly { value: AccountType; label: string }[] = [
+  { value: "cash", label: "Cash" },
+  { value: "bank", label: "Bank Account" },
+  { value: "ewallet", label: "E-Wallet" },
+  { value: "savings", label: "Savings" },
+  { value: "custom", label: "Custom" },
+] as const;
+
 export type BudgetCardThemeId =
   | "obsidian"
   | "cobalt"
@@ -25,10 +35,13 @@ export type BudgetCardThemeId =
 /** 0 = Sunday, 1 = Monday, ..., 6 = Saturday */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
+export type ReserveMethod = "percentage" | "fixed";
+
 export interface Budget {
   id: string;
   name: string;
   description?: string;
+  accountType?: AccountType;
   currency: CurrencyCode;
   /** Stored in integer minor units (e.g. cents for HKD/USD, whole units for JPY/IDR). */
   totalAmount: number;
@@ -37,8 +50,12 @@ export interface Budget {
   /** YYYY-MM-DD */
   endDate: string;
   activeDays: Weekday[];
-  /** 0 to 100 */
+  /** Reserve calculation method. Defaults to "percentage" for backward compatibility. */
+  reserveMethod?: ReserveMethod;
+  /** 0 to 100 (used when reserveMethod is "percentage" or omitted) */
   reservePercentage: number;
+  /** Integer minor units (used when reserveMethod is "fixed") */
+  reserveFixedAmount?: number;
   /** Visual wallet card preset; extensible for custom card images later. */
   cardTheme?: BudgetCardThemeId;
   isDefault?: boolean;
@@ -49,49 +66,87 @@ export interface Budget {
 
 export type ExpenseType = "fixed" | "estimated";
 
-export type ExpenseFrequency = "once" | "daily" | "weekly" | "multiple";
+export type ExpenseFrequency =
+  | "once"
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "quarterly"
+  | "yearly"
+  | "multiple";
 
 export type ExpenseStatus = "pending" | "partial" | "completed" | "paid";
 
 export type ExpenseCategory =
   | "Food"
   | "Transportation"
-  | "Education"
   | "Shopping"
+  | "Housing"
+  | "Utilities"
   | "Entertainment"
-  | "Bills"
   | "Health"
+  | "Education"
+  | "Subscriptions"
+  | "Bills"
   | "Other";
 
 export type IncomeCategory =
   | "Salary"
-  | "Freelance"
   | "Allowance"
+  | "Freelance"
+  | "Business"
   | "Gift"
   | "Investment"
   | "Other";
 
-export type TransactionCategory = ExpenseCategory | IncomeCategory;
+/** Default or user-defined custom category name. */
+export type TransactionCategory = ExpenseCategory | IncomeCategory | (string & {});
 
 export const TRANSACTION_CATEGORIES: readonly ExpenseCategory[] = [
   "Food",
   "Transportation",
-  "Education",
   "Shopping",
+  "Housing",
+  "Utilities",
   "Entertainment",
-  "Bills",
   "Health",
+  "Education",
+  "Subscriptions",
+  "Bills",
   "Other",
 ] as const;
 
 export const INCOME_CATEGORIES: readonly IncomeCategory[] = [
   "Salary",
-  "Freelance",
   "Allowance",
+  "Freelance",
+  "Business",
   "Gift",
   "Investment",
   "Other",
 ] as const;
+
+export interface CustomCategory {
+  id: string;
+  name: string;
+  kind: "expense" | "income";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Transfer {
+  id: string;
+  fromBudgetId: string;
+  toBudgetId: string;
+  currency: CurrencyCode;
+  /** Integer minor units (always positive). */
+  amount: number;
+  /** YYYY-MM-DD */
+  date: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface Expense {
   id: string;
@@ -133,13 +188,59 @@ export interface Transaction {
   category: TransactionCategory;
   type: TransactionType;
   description: string;
+  notes?: string;
   /** YYYY-MM-DD */
   date: string;
   createdAt: string;
   updatedAt: string;
 }
 
-export type ThemePreference = "light" | "dark" | "system";
+export interface MonthlyBudget {
+  id: string;
+  /** YYYY-MM (e.g. "2026-12") */
+  period: string;
+  currency: CurrencyCode;
+  /** Optional wallet scope; null/undefined means all wallets in this currency. */
+  budgetId?: string | null;
+  /** Allocated spending budget in integer minor units. */
+  allocatedAmount: number;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CategoryLimit {
+  id: string;
+  /** YYYY-MM (e.g. "2026-12") */
+  period: string;
+  currency: CurrencyCode;
+  category: TransactionCategory;
+  /** Maximum target spend in integer minor units. */
+  limitAmount: number;
+  /** Warning threshold percentage (1-100, default 80). */
+  warningThreshold: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MonthlyBudgetCalculation {
+  monthlyBudget: MonthlyBudget;
+  actualExpenses: number;
+  remainingAmount: number;
+  utilizationPercentage: number;
+  isOverBudget: boolean;
+  exceededAmount: number;
+}
+
+export interface CategoryLimitCalculation {
+  limit: CategoryLimit;
+  actualSpent: number;
+  remainingAmount: number;
+  utilizationPercentage: number;
+  status: "safe" | "warning" | "exceeded";
+}
+
+export type ThemePreference = "dark";
 export type NumberFormatPreference = "standard" | "compact";
 
 export interface AppSettings {
@@ -181,16 +282,24 @@ export interface BudgetCalculation {
   initialBudget: number;
   /** I: Total recorded income added to this wallet in minor units */
   totalIncome: number;
+  /** Transfers received from other owned wallets (not counted as income) */
+  transfersIn: number;
+  /** Transfers sent to other owned wallets (not counted as expenses) */
+  transfersOut: number;
   /** A: Total actual expenses paid (including reserve usage) in minor units */
   actualExpenses: number;
   /** Subset of A explicitly recorded as emergency reserve usage */
   reserveUsedAmount: number;
-  /** Current cash left before subtracting future obligations: B + I - A */
+  /** Current cash left before subtracting future obligations: B + I + TransfersIn - TransfersOut - A */
   currentBalance: number;
   /** F: Remaining unpaid future fixed expenses in minor units */
   remainingFixedExpenses: number;
+  /** Reserve method used for this wallet */
+  reserveMethod: ReserveMethod;
   /** R: Reserve percentage (0-100) */
   reservePercentage: number;
+  /** Fixed reserve amount in minor units (used when reserveMethod === "fixed") */
+  reserveFixedAmount: number;
   /** D: Remaining active spending days in the budget period */
   remainingSpendingDays: number;
   /** Total active spending days across the full budget period */
@@ -214,5 +323,9 @@ export interface BackupPayload {
     expenses: Expense[];
     transactions: Transaction[];
     settings: AppSettings[];
+    transfers?: Transfer[];
+    categories?: CustomCategory[];
+    monthlyBudgets?: MonthlyBudget[];
+    categoryLimits?: CategoryLimit[];
   };
 }

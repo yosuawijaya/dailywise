@@ -1,11 +1,17 @@
 import type {
   Budget,
   BudgetCalculation,
+  CategoryLimit,
+  CategoryLimitCalculation,
   CurrencyCode,
   Expense,
+  MonthlyBudget,
+  MonthlyBudgetCalculation,
+  ReserveMethod,
   ScenarioKey,
   ScenarioResult,
   Transaction,
+  Transfer,
 } from "@/types/domain";
 import { getMinorUnitFactor } from "@/lib/currency";
 import { countActiveDaysInRange, countRemainingSpendingDays, getTodayISO } from "@/lib/date";
@@ -14,6 +20,7 @@ export interface CalculationInput {
   budget: Budget;
   expenses: Expense[];
   transactions: Transaction[];
+  transfers?: Transfer[];
   /** Optional YYYY-MM-DD override for deterministic testing. Defaults to local today. */
   asOfDate?: string;
 }
@@ -80,7 +87,9 @@ export function calculateScenario(params: {
   actualExpenses: number;
   remainingFixedExpenses: number;
   remainingEstimatedExpenses: number;
+  reserveMethod?: ReserveMethod;
   reservePercentage: number;
+  reserveFixedAmount?: number;
   remainingSpendingDays: number;
   currency: CurrencyCode;
 }): ScenarioResult {
@@ -90,23 +99,32 @@ export function calculateScenario(params: {
     actualExpenses,
     remainingFixedExpenses,
     remainingEstimatedExpenses,
+    reserveMethod = "percentage",
     reservePercentage,
+    reserveFixedAmount = 0,
     remainingSpendingDays,
     currency,
   } = params;
 
   const clampedReservePct = Math.min(100, Math.max(0, reservePercentage));
+  const safeFixedReserve = Math.max(0, Math.round(reserveFixedAmount));
   const remainingBeforeReserve =
     initialBudget - actualExpenses - remainingFixedExpenses - remainingEstimatedExpenses;
 
   const isOverBudget = remainingBeforeReserve < 0;
   const deficitAmount = isOverBudget ? Math.abs(remainingBeforeReserve) : 0;
 
-  // Reserve = max(0, Remaining) * R / 100 (rounded to nearest minor unit)
-  const reserveAmount =
-    remainingBeforeReserve > 0
-      ? Math.round((remainingBeforeReserve * clampedReservePct) / 100)
-      : 0;
+  // Reserve applies only to positive remaining funds so spendable never goes negative.
+  // - percentage: round(Remaining * R / 100)
+  // - fixed: min(Remaining, reserveFixedAmount)
+  let reserveAmount = 0;
+  if (remainingBeforeReserve > 0) {
+    if (reserveMethod === "fixed") {
+      reserveAmount = Math.min(remainingBeforeReserve, safeFixedReserve);
+    } else {
+      reserveAmount = Math.round((remainingBeforeReserve * clampedReservePct) / 100);
+    }
+  }
 
   // Spendable = max(0, Remaining - Reserve)
   const spendableAmount = Math.max(0, remainingBeforeReserve - reserveAmount);
@@ -137,7 +155,7 @@ export function calculateScenario(params: {
  * Independent of React, UI, or IndexedDB.
  */
 export function calculateBudget(input: CalculationInput): BudgetCalculation {
-  const { budget, expenses, transactions, asOfDate = getTodayISO() } = input;
+  const { budget, expenses, transactions, transfers = [], asOfDate = getTodayISO() } = input;
 
   // Filter strictly to this budget's records to guarantee isolation
   const budgetExpenses = expenses.filter((e) => e.budgetId === budget.id);
@@ -160,7 +178,21 @@ export function calculateBudget(input: CalculationInput): BudgetCalculation {
     }
   }
 
-  const totalFunds = initialBudget + totalIncome;
+  // Transfers affect account balance and available funds, never income or expenses
+  let transfersIn = 0;
+  let transfersOut = 0;
+  for (const tr of transfers) {
+    if (tr.currency !== budget.currency) continue;
+    const amt = Math.max(0, Math.round(tr.amount));
+    if (tr.toBudgetId === budget.id) {
+      transfersIn += amt;
+    }
+    if (tr.fromBudgetId === budget.id) {
+      transfersOut += amt;
+    }
+  }
+
+  const totalFunds = initialBudget + totalIncome + transfersIn - transfersOut;
   const currentBalance = totalFunds - actualExpenses;
   const remainingFixedExpenses = calculateRemainingFixedExpenses(budgetExpenses);
 
@@ -176,13 +208,18 @@ export function calculateBudget(input: CalculationInput): BudgetCalculation {
     asOfDate
   );
 
+  const reserveMethod: ReserveMethod = budget.reserveMethod ?? "percentage";
+  const reserveFixedAmount = Math.max(0, Math.round(budget.reserveFixedAmount ?? 0));
+
   const low = calculateScenario({
     scenario: "low",
     initialBudget: totalFunds,
     actualExpenses,
     remainingFixedExpenses,
     remainingEstimatedExpenses: calculateRemainingEstimatedExpenses(budgetExpenses, "low"),
+    reserveMethod,
     reservePercentage: budget.reservePercentage,
+    reserveFixedAmount,
     remainingSpendingDays,
     currency: budget.currency,
   });
@@ -193,7 +230,9 @@ export function calculateBudget(input: CalculationInput): BudgetCalculation {
     actualExpenses,
     remainingFixedExpenses,
     remainingEstimatedExpenses: calculateRemainingEstimatedExpenses(budgetExpenses, "medium"),
+    reserveMethod,
     reservePercentage: budget.reservePercentage,
+    reserveFixedAmount,
     remainingSpendingDays,
     currency: budget.currency,
   });
@@ -204,7 +243,9 @@ export function calculateBudget(input: CalculationInput): BudgetCalculation {
     actualExpenses,
     remainingFixedExpenses,
     remainingEstimatedExpenses: calculateRemainingEstimatedExpenses(budgetExpenses, "high"),
+    reserveMethod,
     reservePercentage: budget.reservePercentage,
+    reserveFixedAmount,
     remainingSpendingDays,
     currency: budget.currency,
   });
@@ -217,11 +258,15 @@ export function calculateBudget(input: CalculationInput): BudgetCalculation {
     currency: budget.currency,
     initialBudget,
     totalIncome,
+    transfersIn,
+    transfersOut,
     actualExpenses,
     reserveUsedAmount,
     currentBalance,
     remainingFixedExpenses,
+    reserveMethod,
     reservePercentage: budget.reservePercentage,
+    reserveFixedAmount,
     remainingSpendingDays,
     totalSpendingDays,
     scenarios: { low, medium, high },
@@ -272,4 +317,89 @@ export function aggregateByCurrency(
   }
 
   return Array.from(map.values());
+}
+
+/**
+ * Calculate actual spending, remaining amount, and utilization for a MonthlyBudget period (YYYY-MM).
+ * Strictly filters by period, currency (never mixing currencies), optional wallet scope,
+ * and excludes income and transfers.
+ */
+export function calculateMonthlyBudget(
+  monthlyBudget: MonthlyBudget,
+  transactions: Transaction[],
+  budgetsById: Record<string, Budget>
+): MonthlyBudgetCalculation {
+  const allocated = Math.max(0, Math.round(monthlyBudget.allocatedAmount));
+  let actualExpenses = 0;
+
+  for (const tx of transactions) {
+    if (tx.type === "income") continue;
+    if (!tx.date.startsWith(monthlyBudget.period)) continue;
+    if (monthlyBudget.budgetId && tx.budgetId !== monthlyBudget.budgetId) continue;
+
+    const txBudget = budgetsById[tx.budgetId];
+    if (!txBudget || txBudget.currency !== monthlyBudget.currency) continue;
+
+    actualExpenses += Math.max(0, Math.round(tx.amount));
+  }
+
+  const remainingAmount = allocated - actualExpenses;
+  const isOverBudget = actualExpenses > allocated;
+  const exceededAmount = isOverBudget ? actualExpenses - allocated : 0;
+  const utilizationPercentage =
+    allocated > 0 ? Math.round((actualExpenses / allocated) * 100) : 0;
+
+  return {
+    monthlyBudget,
+    actualExpenses,
+    remainingAmount,
+    utilizationPercentage,
+    isOverBudget,
+    exceededAmount,
+  };
+}
+
+/**
+ * Calculate actual spending, remaining budget, utilization, and status for a CategoryLimit in a YYYY-MM period.
+ * Excludes income and transfers; isolates by currency and case-insensitive category match.
+ */
+export function calculateCategoryLimit(
+  limit: CategoryLimit,
+  transactions: Transaction[],
+  budgetsById: Record<string, Budget>
+): CategoryLimitCalculation {
+  const limitAmount = Math.max(0, Math.round(limit.limitAmount));
+  const targetCategory = limit.category.toLowerCase();
+  let actualSpent = 0;
+
+  for (const tx of transactions) {
+    if (tx.type === "income") continue;
+    if (!tx.date.startsWith(limit.period)) continue;
+    if (tx.category.toLowerCase() !== targetCategory) continue;
+
+    const txBudget = budgetsById[tx.budgetId];
+    if (!txBudget || txBudget.currency !== limit.currency) continue;
+
+    actualSpent += Math.max(0, Math.round(tx.amount));
+  }
+
+  const remainingAmount = limitAmount - actualSpent;
+  const utilizationPercentage =
+    limitAmount > 0 ? Math.round((actualSpent / limitAmount) * 100) : 0;
+
+  const threshold = Math.min(100, Math.max(1, limit.warningThreshold || 80));
+  const status: CategoryLimitCalculation["status"] =
+    actualSpent >= limitAmount && limitAmount > 0
+      ? "exceeded"
+      : utilizationPercentage >= threshold
+        ? "warning"
+        : "safe";
+
+  return {
+    limit,
+    actualSpent,
+    remainingAmount,
+    utilizationPercentage,
+    status,
+  };
 }

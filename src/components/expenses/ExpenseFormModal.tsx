@@ -8,13 +8,13 @@ import { createExpense, updateExpense } from "@/lib/db";
 import { formatMoney, fromMinorUnits, toMinorUnits } from "@/lib/currency";
 import { getTodayISO } from "@/lib/date";
 import {
-  TRANSACTION_CATEGORIES,
   type Budget,
   type Expense,
   type ExpenseFrequency,
   type ExpenseType,
   type TransactionCategory,
 } from "@/types/domain";
+import { useDailywiseData } from "@/hooks/useDailywiseData";
 import { useToast } from "@/components/providers/AppProviders";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +42,7 @@ function ExpenseFormModalInner({
   editingExpense,
 }: ExpenseFormModalProps) {
   const { showToast } = useToast();
+  const { expenseCategories } = useDailywiseData();
   const isEditing = Boolean(editingExpense);
 
   const [type, setType] = React.useState<ExpenseType>(editingExpense?.type ?? "estimated");
@@ -222,7 +223,6 @@ function ExpenseFormModalInner({
       open={open}
       onClose={onClose}
       title={isEditing ? "Edit Planned Expense" : "Add Planned Expense"}
-      description={`Reserved from "${budget.name}" (${budget.currency}) before calculating your daily allowance.`}
       maxWidthClass="max-w-xl"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -295,7 +295,7 @@ function ExpenseFormModalInner({
               id="exp-cat"
               value={category}
               onChange={(val) => setCategory(val as TransactionCategory)}
-              options={TRANSACTION_CATEGORIES.map((cat) => ({
+              options={expenseCategories.map((cat) => ({
                 value: cat,
                 label: cat,
               }))}
@@ -424,6 +424,9 @@ function ExpenseFormModalInner({
                 { value: "multiple", label: "Multiple times" },
                 { value: "daily", label: "Daily" },
                 { value: "weekly", label: "Weekly" },
+                { value: "monthly", label: "Monthly" },
+                { value: "quarterly", label: "Quarterly" },
+                { value: "yearly", label: "Yearly" },
               ]}
             />
           </div>

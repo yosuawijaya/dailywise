@@ -4,8 +4,8 @@
   "description": "Local-first personal budgeting companion that calculates your safe daily spending allowance even when expenses are uncertain.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F7F8FA",
-  "theme_color": "#17191E",
+  "background_color": "#0B0C0F",
+  "theme_color": "#0B0C0F",
   "orientation": "portrait-primary",
   "icons": [
     {

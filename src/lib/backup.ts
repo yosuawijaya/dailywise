@@ -1,5 +1,14 @@
 import { db, SCHEMA_VERSION } from "@/lib/db";
-import type { BackupPayload, Budget, Expense, Transaction } from "@/types/domain";
+import type {
+  BackupPayload,
+  Budget,
+  CategoryLimit,
+  CustomCategory,
+  Expense,
+  MonthlyBudget,
+  Transaction,
+  Transfer,
+} from "@/types/domain";
 import { fromMinorUnits } from "@/lib/currency";
 
 export interface BackupValidationResult {
@@ -12,15 +21,32 @@ export interface BackupValidationResult {
     budgetCount: number;
     expenseCount: number;
     transactionCount: number;
+    transferCount: number;
+    categoryCount: number;
+    monthlyBudgetCount: number;
+    categoryLimitCount: number;
     settingsCount: number;
   };
 }
 
 export async function exportBackupPayload(): Promise<BackupPayload> {
-  const [budgets, expenses, transactions, settings] = await Promise.all([
+  const [
+    budgets,
+    expenses,
+    transactions,
+    transfers,
+    categories,
+    monthlyBudgets,
+    categoryLimits,
+    settings,
+  ] = await Promise.all([
     db.budgets.toArray(),
     db.expenses.toArray(),
     db.transactions.toArray(),
+    db.transfers.toArray(),
+    db.categories.toArray(),
+    db.monthlyBudgets.toArray(),
+    db.categoryLimits.toArray(),
     db.settings.toArray(),
   ]);
 
@@ -32,6 +58,10 @@ export async function exportBackupPayload(): Promise<BackupPayload> {
       budgets,
       expenses,
       transactions,
+      transfers,
+      categories,
+      monthlyBudgets,
+      categoryLimits,
       settings,
     },
   };
@@ -82,6 +112,14 @@ export function validateBackupJson(rawText: string): BackupValidationResult {
   const budgets = data.budgets as Budget[];
   const expenses = data.expenses as Expense[];
   const transactions = data.transactions as Transaction[];
+  const transfers = Array.isArray(data.transfers) ? (data.transfers as Transfer[]) : [];
+  const categories = Array.isArray(data.categories) ? (data.categories as CustomCategory[]) : [];
+  const monthlyBudgets = Array.isArray(data.monthlyBudgets)
+    ? (data.monthlyBudgets as MonthlyBudget[])
+    : [];
+  const categoryLimits = Array.isArray(data.categoryLimits)
+    ? (data.categoryLimits as CategoryLimit[])
+    : [];
 
   const budgetIds = new Set<string>();
   for (const b of budgets) {
@@ -106,6 +144,18 @@ export function validateBackupJson(rawText: string): BackupValidationResult {
     }
   }
 
+  for (const tr of transfers) {
+    if (
+      !tr ||
+      typeof tr.id !== "string" ||
+      !budgetIds.has(tr.fromBudgetId) ||
+      !budgetIds.has(tr.toBudgetId)
+    ) {
+      errors.push(`Transfer "${tr?.id ?? "unknown"}" references a missing account.`);
+      break;
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors };
   }
@@ -121,31 +171,69 @@ export function validateBackupJson(rawText: string): BackupValidationResult {
       budgetCount: payload.data.budgets.length,
       expenseCount: payload.data.expenses.length,
       transactionCount: payload.data.transactions.length,
+      transferCount: transfers.length,
+      categoryCount: categories.length,
+      monthlyBudgetCount: monthlyBudgets.length,
+      categoryLimitCount: categoryLimits.length,
       settingsCount: payload.data.settings.length,
     },
   };
 }
 
 export async function restoreBackupPayload(payload: BackupPayload): Promise<void> {
-  await db.transaction("rw", db.budgets, db.expenses, db.transactions, db.settings, async () => {
-    await db.budgets.clear();
-    await db.expenses.clear();
-    await db.transactions.clear();
-    await db.settings.clear();
+  const transfers = payload.data.transfers ?? [];
+  const categories = payload.data.categories ?? [];
+  const monthlyBudgets = payload.data.monthlyBudgets ?? [];
+  const categoryLimits = payload.data.categoryLimits ?? [];
 
-    if (payload.data.budgets.length > 0) {
-      await db.budgets.bulkAdd(payload.data.budgets);
+  await db.transaction(
+    "rw",
+    [
+      db.budgets,
+      db.expenses,
+      db.transactions,
+      db.settings,
+      db.transfers,
+      db.categories,
+      db.monthlyBudgets,
+      db.categoryLimits,
+    ],
+    async () => {
+      await db.budgets.clear();
+      await db.expenses.clear();
+      await db.transactions.clear();
+      await db.settings.clear();
+      await db.transfers.clear();
+      await db.categories.clear();
+      await db.monthlyBudgets.clear();
+      await db.categoryLimits.clear();
+
+      if (payload.data.budgets.length > 0) {
+        await db.budgets.bulkAdd(payload.data.budgets);
+      }
+      if (payload.data.expenses.length > 0) {
+        await db.expenses.bulkAdd(payload.data.expenses);
+      }
+      if (payload.data.transactions.length > 0) {
+        await db.transactions.bulkAdd(payload.data.transactions);
+      }
+      if (transfers.length > 0) {
+        await db.transfers.bulkAdd(transfers);
+      }
+      if (categories.length > 0) {
+        await db.categories.bulkAdd(categories);
+      }
+      if (monthlyBudgets.length > 0) {
+        await db.monthlyBudgets.bulkAdd(monthlyBudgets);
+      }
+      if (categoryLimits.length > 0) {
+        await db.categoryLimits.bulkAdd(categoryLimits);
+      }
+      if (payload.data.settings.length > 0) {
+        await db.settings.bulkPut(payload.data.settings);
+      }
     }
-    if (payload.data.expenses.length > 0) {
-      await db.expenses.bulkAdd(payload.data.expenses);
-    }
-    if (payload.data.transactions.length > 0) {
-      await db.transactions.bulkAdd(payload.data.transactions);
-    }
-    if (payload.data.settings.length > 0) {
-      await db.settings.bulkPut(payload.data.settings);
-    }
-  });
+  );
 }
 
 function escapeCsvCell(value: string): string {

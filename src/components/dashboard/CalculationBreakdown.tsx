@@ -37,7 +37,6 @@ const SCENARIO_META: Record<
 
 export function CalculationBreakdown({
   calc,
-  budgetName,
   showDecimals = false,
   defaultOpen = false,
 }: CalculationBreakdownProps) {
@@ -61,7 +60,7 @@ export function CalculationBreakdown({
       >
         <span className="inline-flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Inspect how this daily allowance is calculated</span>
+          <span>Calculation Breakdown</span>
         </span>
         <ChevronDown
           className={cn(
@@ -103,15 +102,29 @@ export function CalculationBreakdown({
           </div>
 
           <div className="rounded-[16px] bg-[var(--surface-subtle)] p-4 text-sm space-y-2.5">
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
-              {budgetName}: {SCENARIO_META[activeScenario].subtitle}
-            </p>
-
             <dl className="space-y-2 tabular-nums">
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[var(--text-secondary)]">Total initial budget (B)</dt>
                 <dd className="font-semibold text-[var(--text-primary)]">{fmt(calc.initialBudget)}</dd>
               </div>
+              {calc.totalIncome > 0 && (
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[var(--text-secondary)]">Total income (+)</dt>
+                  <dd className="font-medium text-[var(--success-text)]">+{fmt(calc.totalIncome)}</dd>
+                </div>
+              )}
+              {calc.transfersIn > 0 && (
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[var(--text-secondary)]">Transfers in (+)</dt>
+                  <dd className="font-medium text-[var(--accent-text)]">+{fmt(calc.transfersIn)}</dd>
+                </div>
+              )}
+              {calc.transfersOut > 0 && (
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[var(--text-secondary)]">Transfers out (-)</dt>
+                  <dd className="font-medium text-[var(--text-primary)]">-{fmt(calc.transfersOut)}</dd>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[var(--text-secondary)]">Actual expenses paid (A)</dt>
                 <dd className="font-medium text-[var(--text-primary)]">-{fmt(calc.actualExpenses)}</dd>
@@ -145,7 +158,11 @@ export function CalculationBreakdown({
 
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[var(--text-secondary)]">
-                  Emergency reserve ({calc.reservePercentage}%)
+                  Emergency reserve (
+                  {calc.reserveMethod === "fixed"
+                    ? `Fixed ${fmt(calc.reserveFixedAmount)}`
+                    : `${calc.reservePercentage}%`}
+                  )
                 </dt>
                 <dd className="font-medium text-[var(--text-primary)]">-{fmt(sc.reserveAmount)}</dd>
               </div>

@@ -8,13 +8,12 @@ import { createTransaction, updateTransaction } from "@/lib/db";
 import { fromMinorUnits, toMinorUnits } from "@/lib/currency";
 import { getTodayISO } from "@/lib/date";
 import {
-  INCOME_CATEGORIES,
-  TRANSACTION_CATEGORIES,
   type Budget,
   type Transaction,
   type TransactionCategory,
   type TransactionType,
 } from "@/types/domain";
+import { useDailywiseData } from "@/hooks/useDailywiseData";
 import { useToast } from "@/components/providers/AppProviders";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +48,7 @@ function TransactionFormModalInner({
   editingTransaction,
 }: TransactionFormModalProps) {
   const { showToast } = useToast();
+  const { expenseCategories, incomeCategories } = useDailywiseData();
   const isEditing = Boolean(editingTransaction);
 
   const initialBudget =
@@ -76,23 +76,22 @@ function TransactionFormModalInner({
   );
   const [date, setDate] = React.useState(editingTransaction?.date ?? getTodayISO());
   const [description, setDescription] = React.useState(editingTransaction?.description ?? "");
+  const [notes, setNotes] = React.useState(editingTransaction?.notes ?? "");
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
   const selectedBudget = budgets.find((b) => b.id === budgetId);
   const isIncome = type === "income";
-  const categoryList: readonly TransactionCategory[] = isIncome
-    ? INCOME_CATEGORIES
-    : TRANSACTION_CATEGORIES;
+  const categoryList: readonly string[] = React.useMemo(() => {
+    const base = isIncome ? incomeCategories : expenseCategories;
+    return base.includes(category) ? base : [...base, category];
+  }, [isIncome, incomeCategories, expenseCategories, category]);
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
-    if (nextType === "income" && !INCOME_CATEGORIES.includes(category as (typeof INCOME_CATEGORIES)[number])) {
+    if (nextType === "income" && !incomeCategories.includes(category)) {
       setCategory("Salary");
-    } else if (
-      nextType !== "income" &&
-      !TRANSACTION_CATEGORIES.includes(category as (typeof TRANSACTION_CATEGORIES)[number])
-    ) {
+    } else if (nextType !== "income" && !expenseCategories.includes(category)) {
       setCategory("Food");
     }
   };
@@ -123,6 +122,7 @@ function TransactionFormModalInner({
           category,
           date,
           description: description.trim() || category,
+          notes: notes.trim() || undefined,
         });
         showToast("Transaction updated");
       } else {
@@ -133,6 +133,7 @@ function TransactionFormModalInner({
           category,
           date,
           description: description.trim() || category,
+          notes: notes.trim() || undefined,
         });
         showToast("Transaction recorded");
       }
@@ -154,11 +155,6 @@ function TransactionFormModalInner({
           : isIncome
             ? "Add Income"
             : "Add Expense"
-      }
-      description={
-        isIncome
-          ? "Recorded income immediately increases your wallet balance and safe daily allowance."
-          : "Recorded spending immediately updates your wallet balance and safe daily allowance."
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -280,6 +276,20 @@ function TransactionFormModalInner({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={isIncome ? "e.g., Monthly salary, Freelance payment" : "e.g., Bus fare, Lunch at canteen"}
+            className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="tx-notes" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+            Notes (optional)
+          </label>
+          <input
+            id="tx-notes"
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g., Split with team, receipt #42"
             className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>

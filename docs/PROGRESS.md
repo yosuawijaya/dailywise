@@ -2,21 +2,22 @@
 
 Update after every significant task. Newest entries first. Keep it short.
 
-## Current status (2026-12-02)
-Functional MVP implemented, **mostly uncommitted** (git has only the create-next-app initial commit; all Dailywise code is untracked/modified working tree).
+## Current status (2026-12-03)
+PRD v2.0 **Phase 1 (Core Wallet Foundation)** + **Phase 2 (Budget & Planning)** + **Premium Dark Mode (Dark Mode Only) Redesign** implemented and verified (automated tests + live interactive browser QA + responsive checks). All changes remain uncommitted in the local working tree for review.
 
-### Implemented
-- Multi-budget CRUD: create, edit, archive/restore, delete (cascade), default budget.
-- Planned expenses: fixed + estimated (min/expected/max), multi-occurrence, record actual, status tracking.
-- Transactions: add/edit/delete, `expense` vs `reserve_usage`, linked/unlinked to expenses.
-- Calculation engine: Low/Medium/High scenarios, reserve, active-weekday day counting, safe/flexible daily budget, per-currency aggregation; `CalculationBreakdown` UI.
-- Pages: Overview, Budgets, Budget detail, Activity (filters, CSV), Insights (recharts), Settings (defaults, theme, JSON backup/restore, clear data).
-- PWA manifest + service worker; light/dark/system theme; toasts.
-- Tests: 15 Vitest cases (7 engine, 3 db/backup, 2 monthly report, 2 accounting statements, 1 isolated demo data).
+### Implemented (Phase 2 & Dark Mode Redesign)
+- **Database Schema v3 (`src/lib/db.ts`, `src/lib/backup.ts`):** Backward-compatible Dexie `v1 → v2 → v3` migration adding `monthlyBudgets` (`id, period, currency, budgetId, updatedAt`) and `categoryLimits` (`id, period, currency, category, updatedAt`), plus `Budget.reserveMethod` (`"percentage" | "fixed"`), `Budget.reserveFixedAmount`, and expanded `ExpenseFrequency` (`monthly`, `quarterly`, `yearly`). Backup/restore remains compatible with v1, v2, and v3 JSON formats.
+- **Calculation Engine (`src/features/calculations/engine.ts`):** Added percentage-based & fixed-amount reserve calculation (capped safely on insufficient balance), `calculateMonthlyBudget` (period & currency isolated, excluding income/transfers, supporting historical months), and `calculateCategoryLimit` (`safe`, `warning`, `exceeded` thresholds).
+- **Planning Hub (`src/app/planning/page.tsx`, `MonthlyBudgetModal.tsx`, `CategoryLimitModal.tsx`):** Clean 4-tab layout (`Overview`, `Budgets & Limits`, `Planned Expenses`, `Reserve & Scenarios`) with month switcher (`Prev/Next` + historical months list), Monthly Budget CRUD, Category Limits CRUD, Upcoming Payments, Fixed & Estimated Expenses, and inline Percentage/Fixed Reserve switcher.
+- **Premium Dark Mode (Dark Mode Only) & Physical Bank Cards:** Refactored all CSS design tokens (`#0B0C0F` bg, `#14161B` surface, `#1B1E25` subtle, `#222630` elevated, `#252933`/`#353B48` borders), `layout.tsx`, `manifest.json`, `AppProviders.tsx`, buttons, modals, nav chrome, and Recharts tooltips; redesigned `WalletCard.tsx` & `cardThemes.ts` into realistic `1.586:1` physical banking cards (metallic EMV chip, contactless wave, decorative masked digits, brushed/matte finishes). Light Mode and Theme Switcher completely removed.
+- **Tests:** 23 Vitest cases across 5 test files (11 engine, 7 db/migration/backup/transfer/category/phase2, 2 monthly report, 2 accounting statements, 1 demo data).
 
-### Verification snapshot (2026-12-02, Intel Mac, Node 24.13.1 x64)
-- `rm -rf node_modules && npm ci`: pass (436 packages for x64).
-- `npx tsc --noEmit`: pass. `npm run lint`: pass. `npm test`: **9/9 passed**. `npm run build`: pass.
+### Verification snapshot (2026-12-03, Intel Mac, Node 24.13.1 x64)
+- `npx tsc --noEmit`: pass (0 errors).
+- `npm run lint`: pass (0 warnings/errors).
+- `npm test`: **23/23 passed** (5/5 test files).
+- `npm run build`: pass (`/`, `/activity`, `/budgets`, `/budgets/[id]`, `/insights`, `/planning`, `/settings`).
+- Live browser QA (Antigravity built-in browser at `http://localhost:3000/?demo=1`): all Phase 2 & Dark Mode interactive scenarios passed, 0 console errors, 0 horizontal overflow on 375x812, 768x1024, 1280x800.
 
 ## Decisions
 - Local-first only (IndexedDB/Dexie); no backend/auth.
@@ -40,6 +41,12 @@ Functional MVP implemented, **mostly uncommitted** (git has only the create-next
 3. Future: package for iOS / Xcode (App Store) via Capacitor once web MVP is finalized.
 
 ## Log
+- 2026-12-03 — UI/UX Phase 3 (Accessibility & Responsive Polish): raised `--text-muted` (`#8E96A6`) & `--text-secondary` (`#AEB6C4`) for WCAG AA contrast on elevated dark surfaces, added keyboard focus trap + auto-focus + `Escape` focus restore in `Modal.tsx`, added `ArrowLeft`/`ArrowRight` roving tabIndex on `Insights` & `Planning` tablists, and raised all sub-44px controls on `Planning` and `Settings` to strict `44x44px` tap targets. Verified across Desktop (`1280x800`), Tablet (`768x1024`), and Mobile (`375x812`) with 23/23 tests passing and 0 console errors.
+- 2026-12-03 — UI/UX Phase 2 (Typography Refinement): added standardized `.page-title`, `.section-title`, `.eyebrow-label`, and `.metric-value` (`tabular-nums`, `"tnum" 1, "cv01" 1`, optical tracking) in `globals.css` and applied consistently across Wallet, Insights, Planning, Settings, Activity, Budgets, and `WalletDetailModal`. Verified on Desktop (`1280x800`) and Mobile (`375x812`) with 23/23 tests passing and 0 console errors.
+- 2026-12-03 — UI/UX Phase 1 (Layout & Spacing Consistency): standardized page widths (`920px` workspace on Insights/Planning/Activity/Budgets, `780px` on Settings, `540px` on Wallet), unified `space-y-6` vertical rhythm, and replaced nested inner boxes/cards-in-cards on `/planning` and `/settings` with single-surface `.surface-card` sections using `divide-y` dividers. Verified on Desktop (`1280x800`) and Mobile (`375x812`) with 23/23 tests passing and 0 console errors.
+- 2026-12-03 — Continuous Product Excellence pass: upgraded `Insights` (`Period Cash Flow` strip excluding transfers, period filter tabs, horizontal category bar chart so zero labels skip, multi-year date labels, accurate transfer-aware utilization denominator, PDF Statements trigger); added Account Archive & Delete in `WalletDetailModal` + Archived Accounts Restore/Delete in `Settings`; enriched isolated `demoData.ts` + `demoData.test.ts` with Phase 1 & 2 records (`Savings Reserve` fixed reserve, same-currency transfer, Dec + Nov monthly budgets, category limits, full 6-table cleanup); synced `docs/DESIGN_SYSTEM.md` with permanent Premium Dark Mode & physical bank card specs.
+- 2026-12-03 — Implemented PRD v2.0 Phase 2 (Budget & Planning: Dexie v3 `monthlyBudgets` & `categoryLimits`, percentage/fixed reserve system, expanded expense frequencies, 4-tab Planning hub) and complete Premium Dark Mode (Dark Mode Only) redesign across tokens, layout, PWA manifest, modals, and charts. Verified with 23/23 Vitest tests, `tsc`, `eslint`, `next build`, and full interactive browser QA (0 console errors across 375/768/1280px).
+- 2026-12-03 — Implemented PRD v2.0 Phase 1 (Core Wallet Foundation) + Navigation update (`Wallet`, `Insights`, `Planning`, `Settings`): Dexie v1→v2 backward-compatible migration (`transfers`, `categories`, `accountType`, `notes`), same-currency transfers excluded from income/expense math, `TransferModal`, functional `/planning` page, Custom Category CRUD in Settings, `CalculationBreakdown` updated with income/transfer lines, `sw.js` v4. Verified with 19/19 Vitest tests, `tsc`, `eslint`, `next build`, and full interactive browser QA (0 console errors across 375/768/1280px).
 - 2026-12-02 — Pre-deployment final audit & polish (`antislop`, `antislop-ui`, `antislop-layoutmobile`, `antislop-code`): added Income type & income categories to `/activity` filters + green `Income` badge, fixed `/insights` utilization denominator to include `totalIncome` (`initialBudget + totalIncome`) and mobile table `whitespace-nowrap`, updated empty-state link to `/`, removed last em-dashes in `statements.ts` & `demoData.ts`, raised all remaining sub-44px controls to `min-h-[44px]`. Verified live across 360px/375px/390px/768px/1280px with 0 console errors and 0 horizontal overflow.
 - 2026-12-02 — Mobile/tablet responsive pass (`antislop-layoutmobile`): collapsed rigid 3-col/7-col/2-col grids on narrow screens (`budgets/[id]`, `budgets`, `WalletDetailModal`, `BudgetFormModal`, `ExpenseFormModal`, `settings`), raised filter pills to 44px tap targets, added `env(safe-area-inset-bottom)` to bottom-sheet modals, compacted mobile header height (`h-14`), and improved transaction row wrapping on 360px viewports.
 - 2026-12-02 — Added isolated, reversible Presentation Demo Data (`src/lib/demoData.ts`, `demoData.test.ts`): 2 realistic multi-currency wallets (USD Personal Wallet + JPY Tokyo Study Trip) with multi-year income, expenses, planned bills, and reserve usage. Triggerable via `/?demo=1`, EmptyState, or Settings (Load / Reset / Remove), with a clear Demo banner; never overwrites or deletes real user data.

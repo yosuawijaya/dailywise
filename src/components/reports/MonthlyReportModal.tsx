@@ -70,7 +70,6 @@ export function MonthlyReportModal({ open, onClose }: MonthlyReportModalProps) {
       open={open}
       onClose={onClose}
       title="Financial Statements (PDF)"
-      description="Export a clean Income Statement and Statement of Financial Position (Balance Sheet) from your real wallet records."
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-4">

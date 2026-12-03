@@ -3,76 +3,85 @@ import type { Budget, BudgetCardThemeId } from "@/types/domain";
 export interface WalletCardAppearance {
   id: BudgetCardThemeId;
   label: string;
-  /** CSS background gradient (can be overridden when custom card images are added later). */
+  /** Physical material finish gradient (anodized / brushed metal / matte carbon). */
   background: string;
+  /** Subtle radial specular highlight layered over the base finish. */
+  sheen: string;
   swatch: string;
   borderColor: string;
+  chipTone: "silver" | "gold";
   progressTrack: string;
   progressFill: string;
-  /** Reserved hook for future user-supplied card artwork. */
+  /** Optional hook for custom artwork if ever supplied. */
   backgroundImage?: string;
 }
 
 export const CARD_THEMES: Record<BudgetCardThemeId, WalletCardAppearance> = {
   obsidian: {
     id: "obsidian",
-    label: "Midnight City",
-    background: "linear-gradient(135deg, #171A21 0%, #262B36 58%, #1E232D 100%)",
-    backgroundImage: "/cards/obsidian.jpg",
-    swatch: "#1F232C",
+    label: "Matte Obsidian",
+    background: "linear-gradient(135deg, #17191F 0%, #242832 46%, #101217 100%)",
+    sheen: "radial-gradient(120% 90% at 15% 0%, rgba(255,255,255,0.10) 0%, transparent 58%)",
+    swatch: "#1D2028",
     borderColor: "rgba(255, 255, 255, 0.16)",
-    progressTrack: "rgba(255, 255, 255, 0.22)",
-    progressFill: "#FFFFFF",
+    chipTone: "silver",
+    progressTrack: "rgba(255, 255, 255, 0.16)",
+    progressFill: "#E5E9F0",
   },
   cobalt: {
     id: "cobalt",
-    label: "Evening Coast",
-    background: "linear-gradient(135deg, #1B355C 0%, #2B5698 62%, #1E3E70 100%)",
-    backgroundImage: "/cards/cobalt.jpg",
-    swatch: "#2B5698",
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    progressTrack: "rgba(255, 255, 255, 0.22)",
-    progressFill: "#FFFFFF",
+    label: "Brushed Sapphire",
+    background: "linear-gradient(135deg, #0F213E 0%, #1B3968 48%, #0B172C 100%)",
+    sheen: "radial-gradient(120% 90% at 18% 0%, rgba(168,204,255,0.14) 0%, transparent 58%)",
+    swatch: "#1B3968",
+    borderColor: "rgba(185, 212, 255, 0.20)",
+    chipTone: "silver",
+    progressTrack: "rgba(255, 255, 255, 0.16)",
+    progressFill: "#B9D4FF",
   },
   forest: {
     id: "forest",
-    label: "Pine Forest",
-    background: "linear-gradient(135deg, #1B3B31 0%, #2A5C4B 60%, #1F473A 100%)",
-    backgroundImage: "/cards/forest.jpg",
-    swatch: "#2A5C4B",
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    progressTrack: "rgba(255, 255, 255, 0.22)",
-    progressFill: "#D3F2E3",
+    label: "Private Emerald",
+    background: "linear-gradient(135deg, #0F261F 0%, #1B4236 48%, #0A1B16 100%)",
+    sheen: "radial-gradient(120% 90% at 18% 0%, rgba(182,235,213,0.12) 0%, transparent 58%)",
+    swatch: "#1B4236",
+    borderColor: "rgba(182, 235, 213, 0.18)",
+    chipTone: "gold",
+    progressTrack: "rgba(255, 255, 255, 0.16)",
+    progressFill: "#BFE8D5",
   },
   ocean: {
     id: "ocean",
-    label: "Nordic Fjord",
-    background: "linear-gradient(135deg, #183842 0%, #265968 62%, #1C4552 100%)",
-    backgroundImage: "/cards/ocean.jpg",
-    swatch: "#265968",
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    progressTrack: "rgba(255, 255, 255, 0.22)",
-    progressFill: "#CBEBF7",
+    label: "Anodized Slate",
+    background: "linear-gradient(135deg, #142630 0%, #223E4D 48%, #0E1B22 100%)",
+    sheen: "radial-gradient(120% 90% at 18% 0%, rgba(190,228,242,0.13) 0%, transparent 58%)",
+    swatch: "#223E4D",
+    borderColor: "rgba(190, 228, 242, 0.18)",
+    chipTone: "silver",
+    progressTrack: "rgba(255, 255, 255, 0.16)",
+    progressFill: "#C4E5F2",
   },
   espresso: {
     id: "espresso",
-    label: "Desert Dunes",
-    background: "linear-gradient(135deg, #322620 0%, #523E34 62%, #3D2E27 100%)",
-    backgroundImage: "/cards/espresso.jpg",
-    swatch: "#4C3A31",
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    progressTrack: "rgba(255, 255, 255, 0.22)",
-    progressFill: "#FCE3C5",
+    label: "Titanium Bronze",
+    background: "linear-gradient(135deg, #251D18 0%, #3B2E27 48%, #181310 100%)",
+    sheen: "radial-gradient(120% 90% at 18% 0%, rgba(247,221,196,0.12) 0%, transparent 58%)",
+    swatch: "#3B2E27",
+    borderColor: "rgba(240, 214, 190, 0.18)",
+    chipTone: "gold",
+    progressTrack: "rgba(255, 255, 255, 0.16)",
+    progressFill: "#F2D9BF",
   },
   plum: {
     id: "plum",
-    label: "Dusk Ridge",
-    background: "linear-gradient(135deg, #3A2232 0%, #5D364F 62%, #47283C 100%)",
-    backgroundImage: "/cards/plum.jpg",
-    swatch: "#563249",
-    borderColor: "rgba(255, 255, 255, 0.18)",
-    progressTrack: "rgba(255, 255, 255, 0.22)",
-    progressFill: "#F8D7E8",
+    label: "Deep Bordeaux",
+    background: "linear-gradient(135deg, #291622 0%, #442439 48%, #1A0E16 100%)",
+    sheen: "radial-gradient(120% 90% at 18% 0%, rgba(245,205,228,0.12) 0%, transparent 58%)",
+    swatch: "#442439",
+    borderColor: "rgba(245, 205, 228, 0.18)",
+    chipTone: "gold",
+    progressTrack: "rgba(255, 255, 255, 0.16)",
+    progressFill: "#F0C9DF",
   },
 };
 
@@ -94,9 +103,18 @@ function hashString(input: string): number {
 }
 
 /**
+ * Generates a deterministic 4-digit decorative suffix from the account ID
+ * for visual bank-card styling (never a real payment card number).
+ */
+export function getDecorativeCardSuffix(id: string): string {
+  const num = (hashString(`card:${id}`) % 9000) + 1000;
+  return String(num);
+}
+
+/**
  * Resolves a budget's wallet card appearance.
  * Falls back to a deterministic distinct theme so legacy budgets without `cardTheme`
- * automatically get unique colors.
+ * automatically get unique finishes.
  */
 export function resolveCardTheme(
   budget: Pick<Budget, "id" | "cardTheme">,

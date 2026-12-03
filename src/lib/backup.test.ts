@@ -1,12 +1,24 @@
 import "fake-indexeddb/auto";
+import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearAllData,
   createBudget,
+  createCategoryLimit,
+  createCustomCategory,
   createExpense,
+  createMonthlyBudget,
+  createTransfer,
   db,
+  deleteCategoryLimit,
+  deleteCustomCategory,
+  deleteMonthlyBudget,
   deleteTransaction,
+  deleteTransfer,
   recordActualForExpense,
+  updateCategoryLimit,
+  updateCustomCategory,
+  updateMonthlyBudget,
 } from "./db";
 import {
   buildTransactionsCsv,
@@ -134,5 +146,239 @@ describe("IndexedDB & Backup/Restore", () => {
     const res = validateBackupJson(broken);
     expect(res.valid).toBe(false);
     expect(res.errors[0]).toContain("missing budget");
+  });
+
+  it("migrates Dexie schema v1 to v2 while preserving existing v1 data", async () => {
+    const dbName = `DailywiseMigrationTest_${Date.now()}`;
+
+    // Step 1: Create and populate a v1 database
+    const v1 = new Dexie(dbName);
+    v1.version(1).stores({
+      budgets: "id, status, currency, isDefault, startDate, endDate, updatedAt",
+      expenses: "id, budgetId, type, status, nextDueDate, updatedAt",
+      transactions: "id, budgetId, expenseId, type, category, date, createdAt",
+      settings: "id",
+    });
+    await v1.open();
+    await v1.table("budgets").add({
+      id: "legacy-b1",
+      name: "Legacy Wallet",
+      description: "",
+      currency: "HKD",
+      totalAmount: 10000,
+      startDate: "2026-12-01",
+      endDate: "2026-12-10",
+      activeDays: [0, 1, 2, 3, 4, 5, 6],
+      reservePercentage: 10,
+      status: "active",
+      isDefault: true,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    });
+    v1.close();
+
+    // Step 2: Re-open with v2 schema (transfers + categories added)
+    const v2 = new Dexie(dbName);
+    v2.version(1).stores({
+      budgets: "id, status, currency, isDefault, startDate, endDate, updatedAt",
+      expenses: "id, budgetId, type, status, nextDueDate, updatedAt",
+      transactions: "id, budgetId, expenseId, type, category, date, createdAt",
+      settings: "id",
+    });
+    v2.version(2).stores({
+      budgets: "id, status, currency, isDefault, startDate, endDate, updatedAt",
+      expenses: "id, budgetId, type, status, nextDueDate, updatedAt",
+      transactions: "id, budgetId, expenseId, type, category, date, createdAt",
+      transfers: "id, fromBudgetId, toBudgetId, currency, date, createdAt",
+      categories: "id, name, kind, createdAt",
+      settings: "id",
+    });
+    await v2.open();
+
+    const preserved = await v2.table("budgets").get("legacy-b1");
+    expect(preserved?.name).toBe("Legacy Wallet");
+    expect(preserved?.totalAmount).toBe(10000);
+    expect(await v2.table("transfers").count()).toBe(0);
+    expect(await v2.table("categories").count()).toBe(0);
+
+    await v2.delete();
+  });
+
+  it("enforces same-currency transfer guard and supports backup/restore of v2 transfers & categories", async () => {
+    const usdMain = await createBudget({
+      name: "Main Bank",
+      accountType: "bank",
+      currency: "USD",
+      totalAmount: toMinorUnits(1000, "USD"),
+      startDate: "2026-12-01",
+      endDate: "2026-12-31",
+      activeDays: [0, 1, 2, 3, 4, 5, 6],
+      reservePercentage: 10,
+    });
+    const usdSavings = await createBudget({
+      name: "Savings",
+      accountType: "savings",
+      currency: "USD",
+      totalAmount: toMinorUnits(500, "USD"),
+      startDate: "2026-12-01",
+      endDate: "2026-12-31",
+      activeDays: [0, 1, 2, 3, 4, 5, 6],
+      reservePercentage: 10,
+    });
+    const hkdCash = await createBudget({
+      name: "HK Cash",
+      accountType: "cash",
+      currency: "HKD",
+      totalAmount: toMinorUnits(500, "HKD"),
+      startDate: "2026-12-01",
+      endDate: "2026-12-31",
+      activeDays: [0, 1, 2, 3, 4, 5, 6],
+      reservePercentage: 10,
+    });
+
+    // Multi-currency transfer rejected
+    await expect(
+      createTransfer({
+        fromBudgetId: usdMain.id,
+        toBudgetId: hkdCash.id,
+        amount: 5000,
+        date: "2026-12-02",
+      })
+    ).rejects.toThrow(/different currencies/i);
+
+    // Same-account transfer rejected
+    await expect(
+      createTransfer({
+        fromBudgetId: usdMain.id,
+        toBudgetId: usdMain.id,
+        amount: 5000,
+        date: "2026-12-02",
+      })
+    ).rejects.toThrow(/different/i);
+
+    // Same-currency transfer succeeds
+    const tr = await createTransfer({
+      fromBudgetId: usdMain.id,
+      toBudgetId: usdSavings.id,
+      amount: toMinorUnits(200, "USD"),
+      date: "2026-12-02",
+      notes: "Reserve top-up",
+    });
+    expect(tr.currency).toBe("USD");
+    expect(tr.amount).toBe(20000);
+
+    // Custom category CRUD
+    const cat = await createCustomCategory({ name: "Coffee", kind: "expense" });
+    await expect(createCustomCategory({ name: "coffee", kind: "expense" })).rejects.toThrow(
+      /already exists/i
+    );
+    await updateCustomCategory(cat.id, { name: "Specialty Coffee" });
+
+    // Backup & restore roundtrip includes transfers & categories
+    const payload = await exportBackupPayload();
+    const validation = validateBackupJson(JSON.stringify(payload));
+    expect(validation.valid).toBe(true);
+    expect(validation.summary?.transferCount).toBe(1);
+    expect(validation.summary?.categoryCount).toBe(1);
+
+    await clearAllData();
+    await restoreBackupPayload(validation.payload!);
+    expect(await db.transfers.count()).toBe(1);
+    expect(await db.categories.count()).toBe(1);
+    const restoredCat = await db.categories.get(cat.id);
+    expect(restoredCat?.name).toBe("Specialty Coffee");
+
+    await deleteTransfer(tr.id);
+    await deleteCustomCategory(cat.id);
+    expect(await db.transfers.count()).toBe(0);
+    expect(await db.categories.count()).toBe(0);
+  });
+
+  it("restores legacy v1 JSON backups without transfers or categories", async () => {
+    const legacyV1Json = JSON.stringify({
+      app: "Dailywise",
+      schemaVersion: 1,
+      exportedAt: "2026-11-01T00:00:00.000Z",
+      data: {
+        budgets: [
+          {
+            id: "v1-b1",
+            name: "V1 Budget",
+            description: "",
+            currency: "USD",
+            totalAmount: 30000,
+            startDate: "2026-11-01",
+            endDate: "2026-11-30",
+            activeDays: [0, 1, 2, 3, 4, 5, 6],
+            reservePercentage: 10,
+            status: "active",
+            isDefault: true,
+            createdAt: "2026-11-01T00:00:00.000Z",
+            updatedAt: "2026-11-01T00:00:00.000Z",
+          },
+        ],
+        expenses: [],
+        transactions: [],
+        settings: [],
+      },
+    });
+
+    const validation = validateBackupJson(legacyV1Json);
+    expect(validation.valid).toBe(true);
+    expect(validation.summary?.schemaVersion).toBe(1);
+    expect(validation.summary?.transferCount).toBe(0);
+    expect(validation.summary?.categoryCount).toBe(0);
+
+    await restoreBackupPayload(validation.payload!);
+    expect(await db.budgets.count()).toBe(1);
+    expect(await db.transfers.count()).toBe(0);
+    expect(await db.categories.count()).toBe(0);
+  });
+
+  it("supports Phase 2 monthly budgets, category limits CRUD, and v3 backup/restore", async () => {
+    const mb = await createMonthlyBudget({
+      period: "2026-12",
+      currency: "USD",
+      allocatedAmount: toMinorUnits(1500, "USD"),
+      notes: "December target",
+    });
+    await expect(
+      createMonthlyBudget({
+        period: "2026-12",
+        currency: "USD",
+        allocatedAmount: toMinorUnits(1200, "USD"),
+      })
+    ).rejects.toThrow(/already exists/i);
+
+    await updateMonthlyBudget(mb.id, { allocatedAmount: toMinorUnits(1800, "USD") });
+
+    const cl = await createCategoryLimit({
+      period: "2026-12",
+      currency: "USD",
+      category: "Food",
+      limitAmount: toMinorUnits(400, "USD"),
+      warningThreshold: 75,
+    });
+    await updateCategoryLimit(cl.id, { limitAmount: toMinorUnits(450, "USD") });
+
+    const payload = await exportBackupPayload();
+    const validation = validateBackupJson(JSON.stringify(payload));
+    expect(validation.valid).toBe(true);
+    expect(validation.summary?.schemaVersion).toBe(3);
+    expect(validation.summary?.monthlyBudgetCount).toBe(1);
+    expect(validation.summary?.categoryLimitCount).toBe(1);
+
+    await clearAllData();
+    await restoreBackupPayload(validation.payload!);
+    const restoredMb = await db.monthlyBudgets.get(mb.id);
+    const restoredCl = await db.categoryLimits.get(cl.id);
+    expect(restoredMb?.allocatedAmount).toBe(180000);
+    expect(restoredCl?.limitAmount).toBe(45000);
+    expect(restoredCl?.warningThreshold).toBe(75);
+
+    await deleteMonthlyBudget(mb.id);
+    await deleteCategoryLimit(cl.id);
+    expect(await db.monthlyBudgets.count()).toBe(0);
+    expect(await db.categoryLimits.count()).toBe(0);
   });
 });

@@ -55,7 +55,7 @@ export function WalletStack({
               style={{ zIndex: stackPos + 1 }}
               className={cn(
                 "relative",
-                stackPos > 0 && "-mt-[136px] sm:-mt-[148px]"
+                stackPos > 0 && "-mt-[152px] sm:-mt-[228px]"
               )}
             >
               <button
