@@ -19,6 +19,7 @@ import { EmptyState, LoadingState } from "@/components/ui/States";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/Select";
 import { MonthlyReportModal } from "@/components/reports/MonthlyReportModal";
+import { getCategoryVisual } from "@/lib/categoryIcons";
 import { cn } from "@/lib/utils";
 
 type InsightsPeriod = "this_month" | "last_month" | "this_year" | "all";
@@ -50,8 +51,8 @@ export default function InsightsPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-[920px] mx-auto space-y-6">
-        <h1 className="page-title">Insights</h1>
+      <div className="max-w-[1160px] mx-auto space-y-6">
+        <h1 className="sr-only">Insights</h1>
         <LoadingState label="Loading insights..." />
       </div>
     );
@@ -66,12 +67,12 @@ export default function InsightsPage() {
 
   if (!budget || !calc) {
     return (
-      <div className="max-w-[920px] mx-auto space-y-6">
-        <h1 className="page-title">Insights</h1>
+      <div className="max-w-[1160px] mx-auto space-y-6">
+        <h1 className="sr-only">Insights</h1>
         <EmptyState
           icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
-          title="No wallet data yet"
-          description="Create a wallet card to view spending breakdowns."
+          title="Nothing here yet"
+          description="Add a wallet card to see your spending patterns."
           action={
             <Link
               href="/"
@@ -144,6 +145,50 @@ export default function InsightsPage() {
       major: fromMinorUnits(minor, budget.currency),
     }));
 
+  // Monthly Income vs Expense comparison (strictly excluding transfers)
+  const monthlyComparisonMap = new Map<string, { income: number; expense: number }>();
+  for (const tx of allAccountTx) {
+    const ym = tx.date.slice(0, 7);
+    const cur = monthlyComparisonMap.get(ym) ?? { income: 0, expense: 0 };
+    if (tx.type === "income") {
+      cur.income += tx.amount;
+    } else {
+      cur.expense += tx.amount;
+    }
+    monthlyComparisonMap.set(ym, cur);
+  }
+  const monthlyComparisonData = Array.from(monthlyComparisonMap.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-6)
+    .map(([ym, totals]) => {
+      const [y, m] = ym.split("-").map(Number);
+      const label = new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-US", {
+        month: "short",
+        year: ym.slice(0, 4) !== currentYear ? "2-digit" : undefined,
+        timeZone: "UTC",
+      });
+      return {
+        ym,
+        month: label,
+        income: fromMinorUnits(totals.income, budget.currency),
+        expense: fromMinorUnits(totals.expense, budget.currency),
+      };
+    });
+
+  // Actual Month-over-Month expense delta (only shown when last month has real data)
+  const thisMonthBounds = getMonthBounds(0, today);
+  const lastMonthBounds = getMonthBounds(-1, today);
+  const thisMonthExpenses = allAccountTx
+    .filter((t) => t.type !== "income" && t.date >= thisMonthBounds.from && t.date <= thisMonthBounds.to)
+    .reduce((sum, t) => sum + t.amount, 0);
+  const lastMonthExpenses = allAccountTx
+    .filter((t) => t.type !== "income" && t.date >= lastMonthBounds.from && t.date <= lastMonthBounds.to)
+    .reduce((sum, t) => sum + t.amount, 0);
+  const momExpensePct =
+    lastMonthExpenses > 0
+      ? Math.round(((thisMonthExpenses - lastMonthExpenses) / lastMonthExpenses) * 100)
+      : null;
+
   // Estimated vs actual comparison
   const estVsActual = budgetExp.map((exp) => {
     const expectedForCompleted = exp.expectedAmount * exp.completedOccurrences;
@@ -174,40 +219,37 @@ export default function InsightsPage() {
   );
 
   return (
-    <div className="max-w-[920px] mx-auto space-y-6">
-      <header className="space-y-4">
-        <h1 className="page-title">Insights</h1>
-
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-[190px] flex-1 sm:flex-none sm:w-64">
-            <label htmlFor="insights-budget" className="sr-only">
-              Select account for insights
-            </label>
-            <CustomSelect
-              id="insights-budget"
-              ariaLabel="Select account for insights"
-              value={budget.id}
-              onChange={(val) => setSelectedBudgetId(val)}
-              options={selectableBudgets.map((b) => ({
-                value: b.id,
-                label: b.name,
-                sublabel: b.currency,
-              }))}
-            />
-          </div>
-
-          <Button variant="secondary" size="sm" onClick={() => setReportModalOpen(true)}>
-            <FileText className="h-4 w-4" aria-hidden="true" />
-            <span>Statements PDF</span>
-          </Button>
+    <div className="max-w-[1160px] mx-auto space-y-6">
+      <h1 className="sr-only">Insights</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-[190px] flex-1 sm:flex-none sm:w-64">
+          <label htmlFor="insights-budget" className="sr-only">
+            Select account for insights
+          </label>
+          <CustomSelect
+            id="insights-budget"
+            ariaLabel="Select account for insights"
+            value={budget.id}
+            onChange={(val) => setSelectedBudgetId(val)}
+            options={selectableBudgets.map((b) => ({
+              value: b.id,
+              label: b.name,
+              sublabel: b.currency,
+            }))}
+          />
         </div>
-      </header>
+
+        <Button variant="secondary" size="sm" onClick={() => setReportModalOpen(true)}>
+          <FileText className="h-4 w-4" aria-hidden="true" />
+          <span>Statements PDF</span>
+        </Button>
+      </div>
 
       {/* Period Filter Tabs */}
       <div
         role="tablist"
         aria-label="Filter insights by period"
-        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1"
+        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--surface)] p-1"
       >
         {(
           [
@@ -239,10 +281,10 @@ export default function InsightsPage() {
                 }
               }}
               className={cn(
-                "min-h-[44px] shrink-0 sm:flex-1 rounded-[12px] px-3 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors",
+                "min-h-[44px] shrink-0 sm:flex-1 rounded-full px-3.5 text-xs sm:text-sm font-bold whitespace-nowrap transition-all",
                 active
-                  ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
+                  ? "bg-[#C0EF00] text-[#161618]"
+                  : "text-[var(--text-secondary)] hover:text-white"
               )}
             >
               {item.label}
@@ -251,29 +293,50 @@ export default function InsightsPage() {
         })}
       </div>
 
-      {/* Period Cash Flow Strip */}
+      {/* Period Cash Flow Strip — Centered Outlined Stat Cards matching reference */}
       <section
         aria-label="Period cash flow summary"
-        className="surface-card p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
       >
-        <div className="pt-0 sm:pr-4">
-          <p className="eyebrow-label">Period Income</p>
-          <p className="mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap text-[var(--success-text)]">
+        <div className="rounded-[18px] border border-white/20 bg-[#151517] px-5 py-5 text-center">
+          <p className="text-xs font-medium text-[var(--text-secondary)]">Period Income</p>
+          <p className="mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap text-white">
             +{fmt(periodIncome)}
           </p>
         </div>
-        <div className="pt-3 sm:pt-0 sm:px-4">
-          <p className="eyebrow-label">Period Expenses</p>
-          <p className="mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap text-[var(--text-primary)]">
+
+        <div className="rounded-[18px] border border-white/20 bg-[#151517] px-5 py-5 text-center">
+          <p className="text-xs font-medium text-[var(--text-secondary)]">Period Expenses</p>
+          <p className="mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap text-white">
             -{fmt(periodExpenses)}
           </p>
+          {period === "this_month" && momExpensePct !== null && (
+            <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
+              {momExpensePct > 0 ? `+${momExpensePct}%` : `${momExpensePct}%`} vs last month
+            </p>
+          )}
         </div>
-        <div className="pt-3 sm:pt-0 sm:pl-4">
-          <p className="eyebrow-label">Net Cash Flow</p>
+
+        <div className="rounded-[18px] border border-white/20 bg-[#151517] px-5 py-5 text-center">
+          <div className="flex items-center justify-center gap-2">
+            <p className="text-xs font-medium text-[var(--text-secondary)]">Net Cash Flow</p>
+            {(periodIncome > 0 || periodExpenses > 0) && (
+              <span
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                  netCashFlow >= 0
+                    ? "bg-[#C0EF00] text-[#161618]"
+                    : "bg-[var(--danger-soft)] text-[var(--danger-text)]"
+                )}
+              >
+                {netCashFlow >= 0 ? "Looking good" : "Over income"}
+              </span>
+            )}
+          </div>
           <p
             className={cn(
               "mt-1.5 text-xl sm:text-2xl metric-value whitespace-nowrap",
-              netCashFlow >= 0 ? "text-[var(--success-text)]" : "text-[var(--danger-text)]"
+              netCashFlow >= 0 ? "text-[#4ADE80]" : "text-[var(--danger-text)]"
             )}
           >
             {netCashFlow >= 0 ? "+" : "-"}
@@ -374,7 +437,7 @@ export default function InsightsPage() {
                     />
                     <Bar
                       dataKey="major"
-                      fill="var(--accent)"
+                      fill="var(--blue)"
                       radius={[0, 8, 8, 0]}
                       maxBarSize={24}
                     />
@@ -382,24 +445,29 @@ export default function InsightsPage() {
                 </ResponsiveContainer>
               </div>
 
-              <ul className="divide-y divide-[var(--border)] text-sm">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-5 pt-2">
                 {categoryData.map((row) => {
                   const pct =
                     periodExpenses > 0 ? Math.round((row.minor / periodExpenses) * 100) : 0;
+                  const visual = getCategoryVisual(row.category, false);
+                  const Icon = visual.icon;
                   return (
-                    <li
-                      key={row.category}
-                      className="py-2 flex items-center justify-between gap-2"
-                    >
-                      <span className="font-medium text-[var(--text-primary)]">{row.category}</span>
-                      <span className="tabular-nums text-[var(--text-secondary)]">
-                        <strong className="text-[var(--text-primary)]">{fmt(row.minor)}</strong> (
-                        {pct}%)
+                    <div key={row.category} className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#242428] text-white">
+                        <Icon className="h-4.5 w-4.5" aria-hidden="true" />
                       </span>
-                    </li>
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-[var(--text-secondary)] truncate">
+                          {row.category} · {pct}%
+                        </p>
+                        <p className="mt-0.5 text-sm sm:text-base font-bold metric-value text-white truncate">
+                          {fmt(row.minor)}
+                        </p>
+                      </div>
+                    </div>
                   );
                 })}
-              </ul>
+              </div>
             </div>
           )}
         </section>
@@ -448,6 +516,63 @@ export default function InsightsPage() {
           )}
         </section>
       </div>
+
+      {/* Monthly Income vs Expense Comparison */}
+      {monthlyComparisonData.length > 0 && (
+        <section className="surface-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="section-title">Income vs Expenses</h2>
+            <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--lime)]" aria-hidden="true" />
+                Income
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                Expenses
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={monthlyComparisonData}
+                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+                <XAxis
+                  dataKey="month"
+                  tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: "rgba(255, 255, 255, 0.05)" }}
+                  contentStyle={{
+                    backgroundColor: "var(--surface-elevated)",
+                    borderColor: "var(--border-strong)",
+                    borderRadius: "12px",
+                    fontSize: "12px",
+                    color: "var(--text-primary)",
+                  }}
+                  formatter={(val, name) => [
+                    `${budget.currency} ${Number(val).toLocaleString()}`,
+                    name === "income" ? "Income" : "Expenses",
+                  ]}
+                />
+                <Bar dataKey="expense" fill="#935FF0" radius={[999, 999, 999, 999]} maxBarSize={14} />
+                <Bar dataKey="income" fill="#C0EF00" radius={[999, 999, 999, 999]} maxBarSize={14} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+      )}
 
       {/* Estimated vs Actual Expenses */}
       <section className="surface-card p-5 sm:p-6">

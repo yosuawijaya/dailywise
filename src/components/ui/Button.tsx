@@ -12,22 +12,22 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", type = "button", ...props }, ref) => {
     const variantStyles: Record<NonNullable<ButtonProps["variant"]>, string> = {
       primary:
-        "bg-[var(--text-primary)] text-[var(--bg)] hover:opacity-90 active:scale-[0.99] border border-transparent",
+        "bg-[var(--lime)] text-[#161618] hover:bg-[#CCF524] active:scale-[0.97] border border-transparent font-bold shadow-[0_8px_20px_-8px_rgba(192,239,0,0.45)]",
       accent:
-        "bg-[#3B6CC0] text-white hover:bg-[#315CA6] active:scale-[0.99] border border-transparent",
+        "bg-[var(--accent)] text-white hover:bg-[#A173F5] active:scale-[0.97] border border-transparent font-semibold",
       secondary:
-        "bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] active:scale-[0.99]",
+        "bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--surface-elevated)] active:scale-[0.98]",
       ghost:
-        "bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] border border-transparent",
+        "bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] active:scale-[0.98] border border-transparent",
       danger:
-        "bg-[#C44247] text-white hover:bg-[#AA363B] active:scale-[0.99] border border-transparent",
+        "bg-[#E11D48] text-white hover:bg-[#BE123C] active:scale-[0.97] border border-transparent",
     };
 
     const sizeStyles: Record<NonNullable<ButtonProps["size"]>, string> = {
-      sm: "min-h-[44px] px-3.5 text-sm rounded-[12px]",
-      md: "min-h-[44px] px-4.5 text-sm rounded-[14px]",
-      lg: "min-h-[48px] px-6 text-base rounded-[16px]",
-      icon: "h-11 w-11 rounded-[14px] p-0",
+      sm: "min-h-[44px] px-4 text-sm rounded-full",
+      md: "min-h-[44px] px-5 text-sm rounded-full",
+      lg: "min-h-[48px] px-6 text-base rounded-full",
+      icon: "h-11 w-11 rounded-full p-0",
     };
 
     return (

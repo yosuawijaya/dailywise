@@ -14,6 +14,7 @@ import {
   type CustomCategory,
   type Expense,
   type MonthlyBudget,
+  type SavingsGoal,
   type Transaction,
   type Transfer,
 } from "@/types/domain";
@@ -29,6 +30,7 @@ export interface DailywiseStoreState {
   customCategories: CustomCategory[];
   monthlyBudgets: MonthlyBudget[];
   categoryLimits: CategoryLimit[];
+  savingsGoals: SavingsGoal[];
   expenseCategories: string[];
   incomeCategories: string[];
   settings: AppSettings;
@@ -57,6 +59,10 @@ export function useDailywiseData(): DailywiseStoreState {
     () => db.categoryLimits.orderBy("period").reverse().toArray(),
     []
   );
+  const savingsGoals = useLiveQuery(
+    () => db.savingsGoals.orderBy("updatedAt").reverse().toArray(),
+    []
+  );
   const settingsRecord = useLiveQuery(() => db.settings.get("default"), []);
 
   const isLoading =
@@ -66,7 +72,8 @@ export function useDailywiseData(): DailywiseStoreState {
     transfers === undefined ||
     customCategories === undefined ||
     monthlyBudgets === undefined ||
-    categoryLimits === undefined;
+    categoryLimits === undefined ||
+    savingsGoals === undefined;
 
   return useMemo(() => {
     const safeBudgets = budgets ?? [];
@@ -76,6 +83,7 @@ export function useDailywiseData(): DailywiseStoreState {
     const safeCategories = customCategories ?? [];
     const safeMonthlyBudgets = monthlyBudgets ?? [];
     const safeCategoryLimits = categoryLimits ?? [];
+    const safeSavingsGoals = savingsGoals ?? [];
     const settings = settingsRecord ?? DEFAULT_SETTINGS;
 
     const activeBudgets = safeBudgets.filter((b) => b.status === "active");
@@ -117,6 +125,7 @@ export function useDailywiseData(): DailywiseStoreState {
       customCategories: safeCategories,
       monthlyBudgets: safeMonthlyBudgets,
       categoryLimits: safeCategoryLimits,
+      savingsGoals: safeSavingsGoals,
       expenseCategories: Array.from(expenseCategorySet),
       incomeCategories: Array.from(incomeCategorySet),
       settings,
@@ -132,6 +141,7 @@ export function useDailywiseData(): DailywiseStoreState {
     customCategories,
     monthlyBudgets,
     categoryLimits,
+    savingsGoals,
     settingsRecord,
     isLoading,
   ]);

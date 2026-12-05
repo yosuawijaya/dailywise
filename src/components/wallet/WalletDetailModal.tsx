@@ -206,7 +206,9 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
     numberFormat: settings.preferences.numberFormat,
     showDecimals: settings.preferences.showDecimals,
   };
-  const fmt = (minor: number) => formatMoney(minor, budget.currency, fmtPref);
+  const hideBalances = Boolean(settings.preferences.hideBalances);
+  const fmt = (minor: number) =>
+    hideBalances ? `${budget.currency} ••••` : formatMoney(minor, budget.currency, fmtPref);
 
   const openAddTx = (defaultType: TransactionType) => {
     setEditingTx(null);
@@ -302,6 +304,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                 calc={calc}
                 variant="detail"
                 isFront
+                hideBalances={hideBalances}
                 fmtPref={fmtPref}
               />
             </motion.div>

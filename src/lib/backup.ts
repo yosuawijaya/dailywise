@@ -6,6 +6,7 @@ import type {
   CustomCategory,
   Expense,
   MonthlyBudget,
+  SavingsGoal,
   Transaction,
   Transfer,
 } from "@/types/domain";
@@ -25,6 +26,7 @@ export interface BackupValidationResult {
     categoryCount: number;
     monthlyBudgetCount: number;
     categoryLimitCount: number;
+    savingsGoalCount: number;
     settingsCount: number;
   };
 }
@@ -38,6 +40,7 @@ export async function exportBackupPayload(): Promise<BackupPayload> {
     categories,
     monthlyBudgets,
     categoryLimits,
+    savingsGoals,
     settings,
   ] = await Promise.all([
     db.budgets.toArray(),
@@ -47,6 +50,7 @@ export async function exportBackupPayload(): Promise<BackupPayload> {
     db.categories.toArray(),
     db.monthlyBudgets.toArray(),
     db.categoryLimits.toArray(),
+    db.savingsGoals.toArray(),
     db.settings.toArray(),
   ]);
 
@@ -62,6 +66,7 @@ export async function exportBackupPayload(): Promise<BackupPayload> {
       categories,
       monthlyBudgets,
       categoryLimits,
+      savingsGoals,
       settings,
     },
   };
@@ -120,6 +125,9 @@ export function validateBackupJson(rawText: string): BackupValidationResult {
   const categoryLimits = Array.isArray(data.categoryLimits)
     ? (data.categoryLimits as CategoryLimit[])
     : [];
+  const savingsGoals = Array.isArray(data.savingsGoals)
+    ? (data.savingsGoals as SavingsGoal[])
+    : [];
 
   const budgetIds = new Set<string>();
   for (const b of budgets) {
@@ -175,6 +183,7 @@ export function validateBackupJson(rawText: string): BackupValidationResult {
       categoryCount: categories.length,
       monthlyBudgetCount: monthlyBudgets.length,
       categoryLimitCount: categoryLimits.length,
+      savingsGoalCount: savingsGoals.length,
       settingsCount: payload.data.settings.length,
     },
   };
@@ -185,6 +194,7 @@ export async function restoreBackupPayload(payload: BackupPayload): Promise<void
   const categories = payload.data.categories ?? [];
   const monthlyBudgets = payload.data.monthlyBudgets ?? [];
   const categoryLimits = payload.data.categoryLimits ?? [];
+  const savingsGoals = payload.data.savingsGoals ?? [];
 
   await db.transaction(
     "rw",
@@ -197,6 +207,7 @@ export async function restoreBackupPayload(payload: BackupPayload): Promise<void
       db.categories,
       db.monthlyBudgets,
       db.categoryLimits,
+      db.savingsGoals,
     ],
     async () => {
       await db.budgets.clear();
@@ -207,6 +218,7 @@ export async function restoreBackupPayload(payload: BackupPayload): Promise<void
       await db.categories.clear();
       await db.monthlyBudgets.clear();
       await db.categoryLimits.clear();
+      await db.savingsGoals.clear();
 
       if (payload.data.budgets.length > 0) {
         await db.budgets.bulkAdd(payload.data.budgets);
@@ -228,6 +240,9 @@ export async function restoreBackupPayload(payload: BackupPayload): Promise<void
       }
       if (categoryLimits.length > 0) {
         await db.categoryLimits.bulkAdd(categoryLimits);
+      }
+      if (savingsGoals.length > 0) {
+        await db.savingsGoals.bulkAdd(savingsGoals);
       }
       if (payload.data.settings.length > 0) {
         await db.settings.bulkPut(payload.data.settings);

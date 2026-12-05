@@ -10,6 +10,7 @@ interface WalletStackProps {
   budgets: Budget[];
   calculationsById: Record<string, BudgetCalculation>;
   selectedBudgetId: string;
+  hideBalances?: boolean;
   onSelect: (budgetId: string) => void;
   onOpen: (budgetId: string) => void;
   fmtPref: { numberFormat: NumberFormatPreference; showDecimals: boolean };
@@ -19,6 +20,7 @@ export function WalletStack({
   budgets,
   calculationsById,
   selectedBudgetId,
+  hideBalances = false,
   onSelect,
   onOpen,
   fmtPref,
@@ -86,6 +88,7 @@ export function WalletStack({
                   themeIndex={themeIndex}
                   variant="stack"
                   isFront={isFront}
+                  hideBalances={hideBalances}
                   fmtPref={fmtPref}
                 />
               </button>

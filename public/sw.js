@@ -1,4 +1,4 @@
-const CACHE_NAME = "dailywise-shell-v4";
+const CACHE_NAME = "dailywise-shell-v5";
 const DYNAMIC_BUDGET_SHELL = "/budgets/offline-shell";
 const APP_SHELL_ROUTES = [
   "/",
@@ -36,6 +36,12 @@ self.addEventListener("install", (event) => {
       )
   );
   self.skipWaiting();
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

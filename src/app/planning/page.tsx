@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   CalendarRange,
@@ -12,6 +13,7 @@ import {
   Pencil,
   Plus,
   Shield,
+  Target,
   Trash2,
   Wallet,
 } from "lucide-react";
@@ -22,12 +24,15 @@ import { ExpenseFormModal } from "@/components/expenses/ExpenseFormModal";
 import { RecordActualModal } from "@/components/expenses/RecordActualModal";
 import { MonthlyBudgetModal } from "@/components/planning/MonthlyBudgetModal";
 import { CategoryLimitModal } from "@/components/planning/CategoryLimitModal";
+import { SavingsGoalModal } from "@/components/planning/SavingsGoalModal";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
 import { useToast } from "@/components/providers/AppProviders";
 import {
+  contributeToSavingsGoal,
   deleteCategoryLimit,
   deleteExpense,
   deleteMonthlyBudget,
+  deleteSavingsGoal,
   updateBudget,
 } from "@/lib/db";
 import { formatMoney, fromMinorUnits, toMinorUnits } from "@/lib/currency";
@@ -35,6 +40,7 @@ import { formatShortDate, getTodayISO } from "@/lib/date";
 import {
   calculateCategoryLimit,
   calculateMonthlyBudget,
+  calculateSavingsGoal,
   getRemainingOccurrences,
 } from "@/features/calculations/engine";
 import type {
@@ -43,17 +49,19 @@ import type {
   ExpenseFrequency,
   MonthlyBudget,
   ReserveMethod,
+  SavingsGoal,
   ScenarioKey,
 } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
-type PlanningTab = "overview" | "budgets" | "expenses" | "reserve";
+type PlanningTab = "overview" | "budgets" | "goals" | "expenses" | "reserve";
 
 const PLANNING_TABS: { id: PlanningTab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "budgets", label: "Budgets & Limits" },
-  { id: "expenses", label: "Planned Expenses" },
-  { id: "reserve", label: "Reserve & Scenarios" },
+  { id: "goals", label: "Goals" },
+  { id: "expenses", label: "Planned" },
+  { id: "reserve", label: "Reserve" },
 ];
 
 const SCENARIO_CARDS: { key: ScenarioKey; title: string; tag: string; basis: string }[] = [
@@ -99,6 +107,7 @@ export default function PlanningPage() {
     transactions,
     monthlyBudgets,
     categoryLimits,
+    savingsGoals,
     calculationsById,
     settings,
   } = useDailywiseData();
@@ -121,6 +130,11 @@ export default function PlanningPage() {
 
   const [clModalOpen, setClModalOpen] = React.useState(false);
   const [editingCl, setEditingCl] = React.useState<CategoryLimit | null>(null);
+
+  const [goalModalOpen, setGoalModalOpen] = React.useState(false);
+  const [editingGoal, setEditingGoal] = React.useState<SavingsGoal | null>(null);
+  const [contributingGoalId, setContributingGoalId] = React.useState<string | null>(null);
+  const [contributeInput, setContributeInput] = React.useState("");
 
   const activeBudget =
     selectableBudgets.find((b) => b.id === selectedBudgetId) ?? selectableBudgets[0] ?? null;
@@ -196,6 +210,38 @@ export default function PlanningPage() {
         .map((cl) => calculateCategoryLimit(cl, transactions, budgetsById)),
     [categoryLimits, selectedPeriod, transactions, budgetsById]
   );
+
+  const goalCalculations = React.useMemo(
+    () => savingsGoals.map((goal) => calculateSavingsGoal(goal)),
+    [savingsGoals]
+  );
+
+  async function handleContributeGoal(goal: SavingsGoal, e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = Number(contributeInput);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      showToast("Enter a positive amount to contribute", "error");
+      return;
+    }
+    try {
+      await contributeToSavingsGoal(goal.id, toMinorUnits(parsed, goal.currency));
+      setContributingGoalId(null);
+      setContributeInput("");
+      showToast(`Added ${formatMoney(toMinorUnits(parsed, goal.currency), goal.currency)} to "${goal.name}"`);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to update goal", "error");
+    }
+  }
+
+  async function handleDeleteGoal(goal: SavingsGoal) {
+    if (!window.confirm(`Delete savings goal "${goal.name}"?`)) return;
+    try {
+      await deleteSavingsGoal(goal.id);
+      showToast("Savings goal deleted");
+    } catch {
+      showToast("Failed to delete savings goal", "error");
+    }
+  }
 
   async function handleSaveReserve(e: React.FormEvent) {
     e.preventDefault();
@@ -275,8 +321,8 @@ export default function PlanningPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-[920px] mx-auto space-y-6">
-        <div className="h-9 w-36 mx-auto rounded-[12px] bg-[var(--surface-subtle)] animate-pulse" />
+      <div className="max-w-[1160px] mx-auto space-y-6">
+        <h1 className="sr-only">Planning</h1>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[1, 2, 3].map((n) => (
             <div
@@ -292,21 +338,16 @@ export default function PlanningPage() {
 
   if (!activeBudget || !calc) {
     return (
-      <div className="max-w-[920px] mx-auto space-y-6">
-        <header>
-          <h1 className="page-title">Planning</h1>
-        </header>
+      <div className="max-w-[1160px] mx-auto space-y-6">
+        <h1 className="sr-only">Planning</h1>
         <div className="surface-card p-8 sm:p-10 text-center space-y-4">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] bg-[var(--surface-subtle)] text-[var(--text-secondary)]">
             <CalendarRange className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-1.5 max-w-sm mx-auto">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-              Create a wallet to start planning
-            </h2>
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">Nothing here yet</h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              Add a wallet card first to manage monthly budgets, category limits, planned bills,
-              reserves, and safe daily spending.
+              Add a wallet card first to set budgets, goals, and your daily spending target.
             </p>
           </div>
           <div className="pt-1">
@@ -410,60 +451,56 @@ export default function PlanningPage() {
   };
 
   return (
-    <div className="max-w-[920px] mx-auto space-y-6">
-      {/* Header + Wallet & Month Switchers */}
-      <header className="space-y-4">
-        <h1 className="page-title">Planning</h1>
-
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {selectableBudgets.length > 1 ? (
-            <div className="min-w-[180px] flex-1 sm:flex-none sm:w-64">
-              <CustomSelect
-                value={activeBudget.id}
-                onChange={(val) => {
-                  setSelectedBudgetId(val);
-                  resetReserveDrafts();
-                }}
-                ariaLabel="Select wallet for planning"
-                options={selectableBudgets.map((b) => ({
-                  value: b.id,
-                  label: `${b.name} (${b.currency})`,
-                }))}
-              />
-            </div>
-          ) : (
-            <div />
-          )}
-
-          <div className="inline-flex items-center rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-0.5 min-h-[44px] ml-auto">
-            <button
-              type="button"
-              onClick={() => setSelectedPeriod((p) => shiftMonth(p, -1))}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <span className="px-2 text-xs font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-              {formatMonthLabel(selectedPeriod)}
-            </span>
-            <button
-              type="button"
-              onClick={() => setSelectedPeriod((p) => shiftMonth(p, 1))}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors"
-              aria-label="Next month"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
+    <div className="max-w-[1160px] mx-auto space-y-6">
+      <h1 className="sr-only">Planning</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        {selectableBudgets.length > 1 ? (
+          <div className="min-w-[180px] flex-1 sm:flex-none sm:w-64">
+            <CustomSelect
+              value={activeBudget.id}
+              onChange={(val) => {
+                setSelectedBudgetId(val);
+                resetReserveDrafts();
+              }}
+              ariaLabel="Select wallet for planning"
+              options={selectableBudgets.map((b) => ({
+                value: b.id,
+                label: `${b.name} (${b.currency})`,
+              }))}
+            />
           </div>
+        ) : (
+          <div />
+        )}
+
+        <div className="inline-flex items-center rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-0.5 min-h-[44px] ml-auto">
+          <button
+            type="button"
+            onClick={() => setSelectedPeriod((p) => shiftMonth(p, -1))}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors"
+            aria-label="Previous month"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <span className="px-2 text-xs font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+            {formatMonthLabel(selectedPeriod)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedPeriod((p) => shiftMonth(p, 1))}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors"
+            aria-label="Next month"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
-      </header>
+      </div>
 
       {/* Internal Section Tabs */}
       <div
         role="tablist"
         aria-label="Planning sections"
-        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-[16px] border border-[var(--border)] bg-[var(--surface)] p-1"
+        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--surface)] p-1"
       >
         {PLANNING_TABS.map((tab, idx) => {
           const active = activeTab === tab.id;
@@ -488,10 +525,10 @@ export default function PlanningPage() {
                 }
               }}
               className={cn(
-                "min-h-[44px] shrink-0 sm:flex-1 rounded-[12px] px-3 sm:px-3.5 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors",
+                "min-h-[44px] shrink-0 sm:flex-1 rounded-full px-3.5 text-xs sm:text-sm font-bold whitespace-nowrap transition-all",
                 active
-                  ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-strong)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent"
+                  ? "bg-[#C0EF00] text-[#161618]"
+                  : "text-[var(--text-secondary)] hover:text-white"
               )}
             >
               {tab.label}
@@ -503,31 +540,44 @@ export default function PlanningPage() {
       {/* TAB 1: BUDGET OVERVIEW */}
       {activeTab === "overview" && (
         <div className="space-y-5">
-          <section className="surface-card p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <section
+            className="relative overflow-hidden rounded-[24px] p-5 sm:p-6 space-y-5 text-white shadow-[0_18px_36px_-16px_rgba(147,95,240,0.45)]"
+            style={{
+              background: "linear-gradient(145deg, #9D6DF5 0%, #935FF0 55%, #7E48E4 100%)",
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(125deg, transparent 18%, rgba(255,255,255,0.2) 18%, rgba(255,255,255,0.2) 32%, transparent 32%)",
+              }}
+            />
+            <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
-                <p className="eyebrow-label">
-                  Safe Daily Spending · {activeBudget.name}
+                <p className="text-xs font-semibold text-white/85">
+                  Safe to spend today · {activeBudget.name}
                 </p>
-                <p className="mt-1.5 text-3xl sm:text-4xl metric-value text-[var(--text-primary)]">
+                <p className="mt-1.5 text-3xl sm:text-4xl metric-value text-[#C0EF00]">
                   {formatMoney(calc.safeDailyBudget, activeBudget.currency)}
-                  <span className="text-sm font-medium tracking-normal text-[var(--text-secondary)]">
+                  <span className="text-sm font-semibold tracking-normal text-white/80">
                     {" "}
                     / day
                   </span>
                 </p>
-                <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
+                <p className="mt-1.5 text-xs text-white/80 tabular-nums">
                   {calc.remainingSpendingDays} active days left
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="secondary"
+                <button
+                  type="button"
                   onClick={() => setActiveTab("reserve")}
+                  className="inline-flex items-center justify-center min-h-[44px] rounded-full bg-white/15 hover:bg-white/25 border border-white/25 px-4 text-xs sm:text-sm font-semibold text-white transition-colors"
                 >
                   Adjust Reserve
-                </Button>
+                </button>
                 <Button
                   size="sm"
                   variant="primary"
@@ -542,31 +592,31 @@ export default function PlanningPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[var(--border)]">
+            <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-white/25">
               <div className="space-y-1">
-                <p className="eyebrow-label">Total Balance</p>
-                <p className="text-base sm:text-lg metric-value text-[var(--text-primary)]">
+                <p className="text-[11px] font-medium text-white/75">Total Balance</p>
+                <p className="text-base sm:text-lg metric-value text-white">
                   {formatMoney(calc.currentBalance, activeBudget.currency)}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="eyebrow-label">Unpaid Planned</p>
-                <p className="text-base sm:text-lg metric-value text-[var(--text-primary)]">
+                <p className="text-[11px] font-medium text-white/75">Unpaid Planned</p>
+                <p className="text-base sm:text-lg metric-value text-white">
                   {formatMoney(remainingPlannedHigh, activeBudget.currency)}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="eyebrow-label">
+                <p className="text-[11px] font-medium text-white/75">
                   Reserved (
                   {calc.reserveMethod === "fixed" ? "Fixed" : `${calc.reservePercentage}%`})
                 </p>
-                <p className="text-base sm:text-lg metric-value text-[var(--accent-text)]">
+                <p className="text-base sm:text-lg metric-value text-[#C0EF00]">
                   {formatMoney(calc.scenarios.high.reserveAmount, activeBudget.currency)}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="eyebrow-label">Spendable</p>
-                <p className="text-base sm:text-lg metric-value text-[var(--success-text)]">
+                <p className="text-[11px] font-medium text-white/75">Spendable</p>
+                <p className="text-base sm:text-lg metric-value text-white">
                   {formatMoney(calc.scenarios.high.spendableAmount, activeBudget.currency)}
                 </p>
               </div>
@@ -1010,6 +1060,165 @@ export default function PlanningPage() {
         </div>
       )}
 
+      {/* TAB: SAVINGS GOALS */}
+      {activeTab === "goals" && (
+        <section className="surface-card p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="section-title flex items-center gap-2">
+              <Target className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+              Savings Goals ({goalCalculations.length})
+            </h2>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setEditingGoal(null);
+                setGoalModalOpen(true);
+              }}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New Goal
+            </Button>
+          </div>
+
+          {goalCalculations.length === 0 ? (
+            <div className="rounded-[14px] bg-[var(--surface-subtle)] p-6 text-center space-y-2.5">
+              <p className="text-sm font-medium text-[var(--text-primary)]">No savings goals yet</p>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setEditingGoal(null);
+                  setGoalModalOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Create First Goal
+              </Button>
+            </div>
+          ) : (
+            <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+              {goalCalculations.map((row) => {
+                const { goal } = row;
+                const isContributing = contributingGoalId === goal.id;
+                return (
+                  <div key={goal.id} className="py-4 last:pb-0 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                            {goal.name}
+                          </p>
+                          <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                            {goal.currency}
+                          </span>
+                          {row.isCompleted && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success-text)]">
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              Reached
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
+                          {formatMoney(goal.savedAmount, goal.currency)} of{" "}
+                          {formatMoney(goal.targetAmount, goal.currency)} ({row.progressPercentage}%)
+                          {goal.targetDate && (
+                            <span>
+                              {" "}
+                              · Target {formatShortDate(goal.targetDate)}
+                              {row.daysRemaining !== null && !row.isCompleted
+                                ? ` (${row.daysRemaining}d left)`
+                                : ""}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!row.isCompleted && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setContributingGoalId(isContributing ? null : goal.id);
+                              setContributeInput("");
+                            }}
+                          >
+                            + Add
+                          </Button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingGoal(goal);
+                            setGoalModalOpen(true);
+                          }}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors"
+                          aria-label={`Edit ${goal.name}`}
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteGoal(goal)}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] text-[var(--text-secondary)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger-text)] transition-colors"
+                          aria-label={`Delete ${goal.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${row.progressPercentage}%` }}
+                        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                        className={cn(
+                          "h-full rounded-full",
+                          row.isCompleted ? "bg-[var(--success)]" : "bg-[var(--accent)]"
+                        )}
+                      />
+                    </div>
+
+                    {isContributing && (
+                      <form
+                        onSubmit={(e) => handleContributeGoal(goal, e)}
+                        className="flex flex-wrap items-center gap-2 pt-1"
+                      >
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="any"
+                          min="0"
+                          required
+                          autoFocus
+                          value={contributeInput}
+                          onChange={(e) => setContributeInput(e.target.value)}
+                          placeholder={`Amount (${goal.currency})`}
+                          aria-label={`Contribution amount for ${goal.name}`}
+                          className="flex-1 min-w-[140px] min-h-[44px] rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm tabular-nums text-[var(--text-primary)]"
+                        />
+                        <Button type="submit" size="sm" variant="primary">
+                          Save
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setContributingGoalId(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* TAB 3: PLANNED EXPENSES (UPCOMING + FIXED & ESTIMATED) */}
       {activeTab === "expenses" && (
         <div className="space-y-5">
@@ -1315,6 +1524,16 @@ export default function PlanningPage() {
         defaultPeriod={selectedPeriod}
         defaultCurrency={activeBudget.currency}
         editingLimit={editingCl}
+      />
+
+      <SavingsGoalModal
+        open={goalModalOpen}
+        onClose={() => {
+          setGoalModalOpen(false);
+          setEditingGoal(null);
+        }}
+        defaultCurrency={activeBudget.currency}
+        editingGoal={editingGoal}
       />
     </div>
   );

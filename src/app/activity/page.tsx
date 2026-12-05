@@ -27,6 +27,8 @@ import { CustomSelect } from "@/components/ui/Select";
 import { EmptyState, LoadingState } from "@/components/ui/States";
 import { TransactionFormModal } from "@/components/transactions/TransactionFormModal";
 import { useToast } from "@/components/providers/AppProviders";
+import { getCategoryVisual } from "@/lib/categoryIcons";
+import { cn } from "@/lib/utils";
 
 export default function ActivityPage() {
   const {
@@ -46,13 +48,16 @@ export default function ActivityPage() {
   const [fromDate, setFromDate] = React.useState<string>("");
   const [toDate, setToDate] = React.useState<string>("");
   const [query, setQuery] = React.useState<string>("");
+  const [sortBy, setSortBy] = React.useState<"date_desc" | "date_asc" | "amount_desc" | "amount_asc">(
+    "date_desc"
+  );
 
   const [txModalOpen, setTxModalOpen] = React.useState(false);
   const [editingTx, setEditingTx] = React.useState<Transaction | null>(null);
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    return transactions.filter((tx) => {
+    const matched = transactions.filter((tx) => {
       if (budgetFilter !== "all" && tx.budgetId !== budgetFilter) return false;
       if (categoryFilter !== "all" && tx.category !== (categoryFilter as TransactionCategory))
         return false;
@@ -70,7 +75,24 @@ export default function ActivityPage() {
       }
       return true;
     });
-  }, [transactions, budgetFilter, categoryFilter, typeFilter, fromDate, toDate, query, budgetsById]);
+
+    return matched.slice().sort((a, b) => {
+      if (sortBy === "date_asc") return a.date.localeCompare(b.date);
+      if (sortBy === "amount_desc") return b.amount - a.amount;
+      if (sortBy === "amount_asc") return a.amount - b.amount;
+      return b.date.localeCompare(a.date);
+    });
+  }, [
+    transactions,
+    budgetFilter,
+    categoryFilter,
+    typeFilter,
+    fromDate,
+    toDate,
+    query,
+    sortBy,
+    budgetsById,
+  ]);
 
   const hasFilters =
     budgetFilter !== "all" ||
@@ -108,38 +130,35 @@ export default function ActivityPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-[920px] mx-auto space-y-6">
-        <h1 className="page-title">Activity</h1>
+      <div className="max-w-[1160px] mx-auto space-y-6">
+        <h1 className="sr-only">Activity</h1>
         <LoadingState label="Loading activity..." />
       </div>
     );
   }
 
   return (
-    <div className="max-w-[920px] mx-auto space-y-6">
-      <header className="space-y-4">
-        <h1 className="page-title">Activity</h1>
-
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
-          {filtered.length > 0 && (
-            <Button variant="secondary" onClick={handleExportCsv}>
-              <Download className="h-4 w-4" aria-hidden="true" />
-              <span>Export CSV</span>
-            </Button>
-          )}
-          <Button
-            variant="primary"
-            disabled={budgets.length === 0}
-            onClick={() => {
-              setEditingTx(null);
-              setTxModalOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Transaction</span>
+    <div className="max-w-[1160px] mx-auto space-y-6">
+      <h1 className="sr-only">Activity</h1>
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
+        {filtered.length > 0 && (
+          <Button variant="secondary" onClick={handleExportCsv}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>Export CSV</span>
           </Button>
-        </div>
-      </header>
+        )}
+        <Button
+          variant="primary"
+          disabled={budgets.length === 0}
+          onClick={() => {
+            setEditingTx(null);
+            setTxModalOpen(true);
+          }}
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>Add Transaction</span>
+        </Button>
+      </div>
 
       {/* Filters */}
       <section aria-label="Filter transactions" className="surface-card p-4 sm:p-5 space-y-3.5">
@@ -274,11 +293,11 @@ export default function ActivityPage() {
       {transactions.length === 0 ? (
         <EmptyState
           icon={<Receipt className="h-6 w-6" aria-hidden="true" />}
-          title="No transactions recorded yet"
+          title="Nothing here yet"
           description={
             budgets.length === 0
-              ? "Create a budget first, then record your actual spending here."
-              : "Record your first transaction to see your activity history and keep daily allowances up to date."
+              ? "Add a wallet card first to start tracking transactions."
+              : "Add your first transaction to see your activity timeline."
           }
           action={
             budgets.length > 0 ? (
@@ -290,15 +309,15 @@ export default function ActivityPage() {
                 }}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Add Transaction</span>
+                <span>Add First Transaction</span>
               </Button>
             ) : undefined
           }
         />
       ) : filtered.length === 0 ? (
         <EmptyState
-          title="No transactions match your filters"
-          description="Try widening the date range or clearing one of your active filters."
+          title="No matches found"
+          description="Try clearing a filter or broadening your search."
           action={
             <Button variant="secondary" onClick={clearFilters}>
               Clear Filters
@@ -306,92 +325,146 @@ export default function ActivityPage() {
           }
         />
       ) : (
-        <section aria-label="Transaction history" className="surface-card overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)]">
-            <span>
+        <section aria-label="Transaction history" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)]">
+            <span className="tabular-nums">
               Showing {filtered.length} of {transactions.length}{" "}
               {transactions.length === 1 ? "transaction" : "transactions"}
             </span>
+            <div className="w-44">
+              <CustomSelect
+                id="activity-sort"
+                ariaLabel="Sort transactions"
+                value={sortBy}
+                onChange={(val) =>
+                  setSortBy(val as "date_desc" | "date_asc" | "amount_desc" | "amount_asc")
+                }
+                options={[
+                  { value: "date_desc", label: "Newest first" },
+                  { value: "date_asc", label: "Oldest first" },
+                  { value: "amount_desc", label: "Highest amount" },
+                  { value: "amount_asc", label: "Lowest amount" },
+                ]}
+              />
+            </div>
           </div>
 
-          <ul className="divide-y divide-[var(--border)]">
-            {filtered.map((tx) => {
-              const budget = budgetsById[tx.budgetId];
-              const currency = budget?.currency ?? settings.defaultCurrency;
-              return (
-                <li
-                  key={tx.id}
-                  className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--surface-subtle)]/50 transition-colors"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                        {tx.description}
-                      </p>
-                      <span className="rounded-[8px] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                        {tx.category}
-                      </span>
-                      {tx.type === "income" && (
-                        <span className="inline-flex items-center rounded-[8px] bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success-text)]">
-                          Income
-                        </span>
-                      )}
-                      {tx.type === "reserve_usage" && (
-                        <span className="inline-flex items-center gap-1 rounded-[8px] bg-[var(--warning-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-text)]">
-                          <Shield className="h-3 w-3" aria-hidden="true" />
-                          Reserve Usage
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      {formatDisplayDate(tx.date)} · {budget?.name ?? "Unknown Budget"}
-                    </p>
-                  </div>
+          {(() => {
+            const isDateSorted = sortBy === "date_desc" || sortBy === "date_asc";
+            const groups: Array<{ label: string; items: Transaction[] }> = [];
+            if (isDateSorted) {
+              for (const tx of filtered) {
+                const label = formatDisplayDate(tx.date);
+                const last = groups[groups.length - 1];
+                if (last && last.label === label) {
+                  last.items.push(tx);
+                } else {
+                  groups.push({ label, items: [tx] });
+                }
+              }
+            } else {
+              groups.push({ label: "Sorted by Amount", items: filtered });
+            }
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
-                    <span
-                      className={
-                        tx.type === "income"
-                          ? "text-sm sm:text-base font-bold tabular-nums text-[var(--success-text)]"
-                          : "text-sm sm:text-base font-bold tabular-nums text-[var(--text-primary)]"
-                      }
-                    >
-                      {tx.type === "income" ? "+" : "-"}
-                      {formatMoney(tx.amount, currency, {
-                        numberFormat: settings.preferences.numberFormat,
-                        showDecimals:
-                          settings.preferences.showDecimals ||
-                          (getMinorUnitFactor(currency) > 1 &&
-                            tx.amount % getMinorUnitFactor(currency) !== 0),
-                      })}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          setEditingTx(tx);
-                          setTxModalOpen(true);
-                        }}
-                        aria-label={`Edit ${tx.description}`}
+            return groups.map((group) => (
+              <div key={group.label} className="surface-card overflow-hidden">
+                <div className="px-5 py-2.5 border-b border-[var(--border)] bg-[var(--surface-subtle)]/55 flex items-center justify-between">
+                  <span className="text-xs font-bold tracking-tight text-white">
+                    {group.label}
+                  </span>
+                  <span className="text-[11px] font-semibold tabular-nums text-[var(--text-muted)]">
+                    {group.items.length} {group.items.length === 1 ? "item" : "items"}
+                  </span>
+                </div>
+
+                <ul className="divide-y divide-[var(--border)]">
+                  {group.items.map((tx) => {
+                    const budget = budgetsById[tx.budgetId];
+                    const currency = budget?.currency ?? settings.defaultCurrency;
+                    const isIncome = tx.type === "income";
+                    const visual = getCategoryVisual(tx.category, isIncome);
+                    const Icon = visual.icon;
+                    return (
+                      <li
+                        key={tx.id}
+                        className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--surface-subtle)]/45 transition-colors"
                       >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(tx)}
-                        aria-label={`Delete ${tx.description}`}
-                        className="text-[var(--danger-text)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span
+                            className={cn(
+                              "flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px]",
+                              isIncome
+                                ? "bg-[#C0EF00]/90 text-[#161618]"
+                                : "bg-[#D6C2FF]/90 text-[#161618]"
+                            )}
+                          >
+                            <Icon className="h-5 w-5" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-sm font-bold text-white truncate">
+                                {tx.description}
+                              </p>
+                              {tx.type === "reserve_usage" && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning-text)]">
+                                  <Shield className="h-3 w-3" aria-hidden="true" />
+                                  Reserve
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-[var(--text-muted)] truncate">
+                              {tx.category} · {budget?.name ?? "Unknown Account"}
+                              {!isDateSorted && ` · ${formatDisplayDate(tx.date)}`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-14 sm:pl-0">
+                          <span
+                            className={cn(
+                              "text-sm sm:text-base font-bold metric-value",
+                              isIncome ? "text-[#4ADE80]" : "text-white"
+                            )}
+                          >
+                            {isIncome ? "+" : "-"}
+                            {formatMoney(tx.amount, currency, {
+                              numberFormat: settings.preferences.numberFormat,
+                              showDecimals:
+                                settings.preferences.showDecimals ||
+                                (getMinorUnitFactor(currency) > 1 &&
+                                  tx.amount % getMinorUnitFactor(currency) !== 0),
+                            })}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => {
+                                setEditingTx(tx);
+                                setTxModalOpen(true);
+                              }}
+                              aria-label={`Edit ${tx.description}`}
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleDelete(tx)}
+                              aria-label={`Delete ${tx.description}`}
+                              className="text-[var(--danger-text)] hover:text-[var(--danger-text)] hover:bg-[var(--danger-soft)]"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ));
+          })()}
         </section>
       )}
 

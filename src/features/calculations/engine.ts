@@ -8,6 +8,8 @@ import type {
   MonthlyBudget,
   MonthlyBudgetCalculation,
   ReserveMethod,
+  SavingsGoal,
+  SavingsGoalCalculation,
   ScenarioKey,
   ScenarioResult,
   Transaction,
@@ -401,5 +403,37 @@ export function calculateCategoryLimit(
     remainingAmount,
     utilizationPercentage,
     status,
+  };
+}
+
+/**
+ * Pure calculation for a SavingsGoal (integer minor units).
+ */
+export function calculateSavingsGoal(
+  goal: SavingsGoal,
+  asOfDate: string = getTodayISO()
+): SavingsGoalCalculation {
+  const target = Math.max(0, Math.round(goal.targetAmount));
+  const saved = Math.max(0, Math.round(goal.savedAmount));
+  const remainingAmount = Math.max(0, target - saved);
+  const progressPercentage =
+    target > 0 ? Math.min(100, Math.round((saved / target) * 100)) : 0;
+  const isCompleted = target > 0 && saved >= target;
+
+  let daysRemaining: number | null = null;
+  if (goal.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(goal.targetDate)) {
+    const startMs = Date.parse(`${asOfDate}T00:00:00Z`);
+    const endMs = Date.parse(`${goal.targetDate}T00:00:00Z`);
+    if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+      daysRemaining = Math.max(0, Math.ceil((endMs - startMs) / 86400000));
+    }
+  }
+
+  return {
+    goal,
+    remainingAmount,
+    progressPercentage,
+    isCompleted,
+    daysRemaining,
   };
 }

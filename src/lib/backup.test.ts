@@ -3,22 +3,26 @@ import Dexie from "dexie";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearAllData,
+  contributeToSavingsGoal,
   createBudget,
   createCategoryLimit,
   createCustomCategory,
   createExpense,
   createMonthlyBudget,
+  createSavingsGoal,
   createTransfer,
   db,
   deleteCategoryLimit,
   deleteCustomCategory,
   deleteMonthlyBudget,
+  deleteSavingsGoal,
   deleteTransaction,
   deleteTransfer,
   recordActualForExpense,
   updateCategoryLimit,
   updateCustomCategory,
   updateMonthlyBudget,
+  updateSavingsGoal,
 } from "./db";
 import {
   buildTransactionsCsv,
@@ -364,7 +368,7 @@ describe("IndexedDB & Backup/Restore", () => {
     const payload = await exportBackupPayload();
     const validation = validateBackupJson(JSON.stringify(payload));
     expect(validation.valid).toBe(true);
-    expect(validation.summary?.schemaVersion).toBe(3);
+    expect(validation.summary?.schemaVersion).toBe(4);
     expect(validation.summary?.monthlyBudgetCount).toBe(1);
     expect(validation.summary?.categoryLimitCount).toBe(1);
 
@@ -380,5 +384,36 @@ describe("IndexedDB & Backup/Restore", () => {
     await deleteCategoryLimit(cl.id);
     expect(await db.monthlyBudgets.count()).toBe(0);
     expect(await db.categoryLimits.count()).toBe(0);
+  });
+
+  it("supports Savings Goals CRUD, contributions, and v4 backup/restore roundtrip", async () => {
+    const goal = await createSavingsGoal({
+      name: "Japan Trip",
+      currency: "USD",
+      targetAmount: toMinorUnits(2000, "USD"),
+      savedAmount: toMinorUnits(500, "USD"),
+      targetDate: "2027-06-01",
+    });
+    expect(goal.status).toBe("active");
+
+    const afterContrib = await contributeToSavingsGoal(goal.id, toMinorUnits(1500, "USD"));
+    expect(afterContrib.savedAmount).toBe(200000);
+    expect(afterContrib.status).toBe("completed");
+
+    await updateSavingsGoal(goal.id, { name: "Kyoto Trip" });
+
+    const payload = await exportBackupPayload();
+    const validation = validateBackupJson(JSON.stringify(payload));
+    expect(validation.valid).toBe(true);
+    expect(validation.summary?.savingsGoalCount).toBe(1);
+
+    await clearAllData();
+    await restoreBackupPayload(validation.payload!);
+    const restored = await db.savingsGoals.get(goal.id);
+    expect(restored?.name).toBe("Kyoto Trip");
+    expect(restored?.savedAmount).toBe(200000);
+
+    await deleteSavingsGoal(goal.id);
+    expect(await db.savingsGoals.count()).toBe(0);
   });
 });

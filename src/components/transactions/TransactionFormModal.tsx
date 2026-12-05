@@ -71,9 +71,16 @@ function TransactionFormModalInner({
       ? String(fromMinorUnits(editingTransaction.amount, initialBudget?.currency ?? "HKD"))
       : ""
   );
-  const [category, setCategory] = React.useState<TransactionCategory>(
-    editingTransaction?.category ?? (initialType === "income" ? "Salary" : "Food")
-  );
+  const [category, setCategory] = React.useState<TransactionCategory>(() => {
+    if (editingTransaction?.category) return editingTransaction.category;
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(
+        initialType === "income" ? "dailywise:lastIncomeCat" : "dailywise:lastExpenseCat"
+      );
+      if (saved) return saved;
+    }
+    return initialType === "income" ? "Salary" : "Food";
+  });
   const [date, setDate] = React.useState(editingTransaction?.date ?? getTodayISO());
   const [description, setDescription] = React.useState(editingTransaction?.description ?? "");
   const [notes, setNotes] = React.useState(editingTransaction?.notes ?? "");
@@ -135,6 +142,12 @@ function TransactionFormModalInner({
           description: description.trim() || category,
           notes: notes.trim() || undefined,
         });
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(
+            type === "income" ? "dailywise:lastIncomeCat" : "dailywise:lastExpenseCat",
+            category
+          );
+        }
         showToast("Transaction recorded");
       }
       onClose();
@@ -167,77 +180,83 @@ function TransactionFormModalInner({
           </div>
         )}
 
-        <div>
-          <label htmlFor="tx-budget" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
-            Wallet
-          </label>
-          <CustomSelect
-            id="tx-budget"
-            value={budgetId}
-            onChange={(val) => setBudgetId(val)}
-            disabled={isEditing && Boolean(editingTransaction?.expenseId)}
-            options={budgets.map((b) => ({
-              value: b.id,
-              label: b.name,
-              sublabel: `${b.currency}${b.status === "archived" ? " · Archived" : ""}`,
-            }))}
-          />
+        {/* Expressive Pill Type Switcher */}
+        <div
+          className="grid grid-cols-3 gap-1.5 rounded-full bg-[#161618] border border-[var(--border)] p-1"
+          role="radiogroup"
+          aria-label="Transaction type"
+        >
+          {(
+            [
+              { value: "expense", label: "Expense" },
+              { value: "income", label: "Income" },
+              { value: "reserve_usage", label: "Reserve" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              role="radio"
+              aria-checked={type === opt.value}
+              onClick={() => handleTypeChange(opt.value)}
+              className={cn(
+                "min-h-[40px] rounded-full px-2.5 text-xs sm:text-sm font-bold transition-all",
+                type === opt.value
+                  ? opt.value === "income"
+                    ? "bg-[#C0EF00] text-[#161618]"
+                    : "bg-[#935FF0] text-white"
+                  : "text-[var(--text-secondary)] hover:text-white"
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
 
-        <div>
-          <span className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
-            Type
-          </span>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Transaction type">
-            {(
-              [
-                { value: "expense", label: "Expense" },
-                { value: "income", label: "Income (+)" },
-                { value: "reserve_usage", label: "Reserve" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={type === opt.value}
-                onClick={() => handleTypeChange(opt.value)}
-                className={cn(
-                  "min-h-[44px] rounded-[12px] px-2.5 text-xs sm:text-sm font-semibold border transition-colors",
-                  type === opt.value
-                    ? opt.value === "income"
-                      ? "bg-[var(--success-text)] text-white border-transparent"
-                      : "bg-[var(--text-primary)] text-[var(--surface)] border-transparent"
-                    : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
+        {/* Hero Big-Number Amount Panel */}
+        <div className="rounded-[20px] bg-[#161618] border border-[var(--border)] px-4 py-4">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label htmlFor="tx-amount" className="text-xs font-medium text-[var(--text-secondary)]">
+              Amount
+            </label>
+            <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-bold text-white">
+              {selectedBudget?.currency ?? "HKD"}
+            </span>
           </div>
+          <input
+            id="tx-amount"
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min="0"
+            required
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            placeholder="0.00"
+            className="w-full !bg-transparent !border-0 !p-0 !shadow-none text-3xl sm:text-4xl metric-value text-white placeholder:text-white/25 focus:!ring-0"
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label htmlFor="tx-amount" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
-              Amount ({selectedBudget?.currency ?? "HKD"})
+            <label htmlFor="tx-budget" className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+              Wallet
             </label>
-            <input
-              id="tx-amount"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0"
-              required
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder="25"
-              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            <CustomSelect
+              id="tx-budget"
+              value={budgetId}
+              onChange={(val) => setBudgetId(val)}
+              disabled={isEditing && Boolean(editingTransaction?.expenseId)}
+              options={budgets.map((b) => ({
+                value: b.id,
+                label: b.name,
+                sublabel: `${b.currency}${b.status === "archived" ? " · Archived" : ""}`,
+              }))}
             />
           </div>
 
           <div>
-            <label htmlFor="tx-date" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+            <label htmlFor="tx-date" className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
               Date
             </label>
             <input
@@ -246,7 +265,7 @@ function TransactionFormModalInner({
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
+              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)]"
             />
           </div>
         </div>

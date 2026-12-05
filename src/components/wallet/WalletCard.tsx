@@ -19,6 +19,7 @@ export interface WalletCardProps {
   themeIndex?: number;
   variant?: "stack" | "detail";
   isFront?: boolean;
+  hideBalances?: boolean;
   fmtPref: { numberFormat: NumberFormatPreference; showDecimals: boolean };
   className?: string;
 }
@@ -67,6 +68,7 @@ export function WalletCard({
   calc,
   themeIndex,
   isFront = true,
+  hideBalances = false,
   fmtPref,
   className,
 }: WalletCardProps) {
@@ -89,7 +91,7 @@ export function WalletCard({
           : "inset 0 1px 0 rgba(255,255,255,0.16), 0 -4px 14px rgba(0,0,0,0.45)",
       }}
       className={cn(
-        "relative w-full aspect-[1.586/1] overflow-hidden rounded-[18px] sm:rounded-[22px] border text-white text-left select-none p-4 sm:p-6 flex flex-col justify-between",
+        "relative w-full aspect-[1.586/1] overflow-hidden rounded-[18px] sm:rounded-[20px] border text-white text-left select-none p-4 sm:p-5 flex flex-col justify-between",
         className
       )}
     >
@@ -109,30 +111,40 @@ export function WalletCard({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/30 border border-white/14 px-2.5 py-0.5 sm:py-1 text-[11px] sm:text-xs font-semibold tabular-nums text-white/95">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            aria-label={hideBalances ? "Daily allowance hidden" : undefined}
+            className="inline-flex items-center gap-1 rounded-full bg-black/35 border border-white/15 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--lime-text)]"
+          >
             <span>
-              {formatMoney(calc.safeDailyBudget, budget.currency, {
-                numberFormat: fmtPref.numberFormat,
-                showDecimals: false,
-              })}
+              {hideBalances
+                ? "••••"
+                : formatMoney(calc.safeDailyBudget, budget.currency, {
+                    numberFormat: fmtPref.numberFormat,
+                    showDecimals: false,
+                  })}
             </span>
-            <span className="text-white/65 font-normal">/ day</span>
+            <span className="text-white/65 font-normal">/d</span>
           </span>
-          <ContactlessSymbol />
         </div>
       </div>
 
-      {/* Middle Row: Realistic Metallic EMV Chip + Available Balance */}
+      {/* Middle Row: Realistic Metallic EMV Chip + Contactless + Available Balance */}
       <div className="relative z-10 flex items-center justify-between gap-3">
-        <EmvChip tone={theme.chipTone} />
+        <div className="flex items-center gap-2 shrink-0">
+          <EmvChip tone={theme.chipTone} />
+          <ContactlessSymbol />
+        </div>
 
         <div className="min-w-0 text-right">
           <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-white/60">
             Available Balance
           </p>
-          <p className="text-xl sm:text-[28px] leading-tight font-bold tracking-tight tabular-nums text-white truncate">
-            {formatMoney(calc.currentBalance, budget.currency, fmtPref)}
+          <p
+            aria-label={hideBalances ? "Available balance hidden" : undefined}
+            className="text-lg sm:text-[22px] leading-tight font-bold tracking-tight tabular-nums text-white truncate"
+          >
+            {hideBalances ? `${budget.currency} ••••••` : formatMoney(calc.currentBalance, budget.currency, fmtPref)}
           </p>
         </div>
       </div>

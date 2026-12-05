@@ -109,7 +109,7 @@ export function Modal({
             exit={{ opacity: 0, y: 28, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 380, damping: 34, mass: 0.85 }}
             className={cn(
-              "relative z-10 w-full max-h-[92dvh] overflow-y-auto bg-[var(--surface)] border border-[var(--border-strong)] rounded-t-[24px] sm:rounded-[22px] shadow-[var(--shadow-elevated)] p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 outline-none",
+              "relative z-10 w-full max-h-[92dvh] overflow-y-auto bg-[var(--surface)] border border-[var(--border-strong)] rounded-t-[28px] sm:rounded-[28px] shadow-[var(--shadow-elevated)] p-5 sm:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6 outline-none",
               maxWidthClass
             )}
           >

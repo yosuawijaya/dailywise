@@ -1,6 +1,6 @@
 # Database (IndexedDB via Dexie)
 
-Source: `src/lib/db.ts`, types in `src/types/domain.ts`. DB name `DailywiseDB`, `SCHEMA_VERSION = 3`.
+Source: `src/lib/db.ts`, types in `src/types/domain.ts`. DB name `DailywiseDB`, `SCHEMA_VERSION = 4`.
 
 ## Tables & indexes
 | Table | Primary key | Indexed fields | Introduced |
@@ -13,6 +13,7 @@ Source: `src/lib/db.ts`, types in `src/types/domain.ts`. DB name `DailywiseDB`, 
 | `categories` | `id` | name, kind, createdAt | v2 |
 | `monthlyBudgets` | `id` | period, currency, budgetId, updatedAt | v3 |
 | `categoryLimits` | `id` | period, currency, category, updatedAt | v3 |
+| `savingsGoals` | `id` | currency, status, targetDate, updatedAt | v4 |
 
 IDs from `generateId()` (`lib/utils.ts`). Dates `YYYY-MM-DD` (local); monthly periods `YYYY-MM`; timestamps ISO strings.
 

@@ -130,91 +130,103 @@ function TransferModalInner({
           </div>
         )}
 
-        <div>
-          <label
-            htmlFor="transfer-from"
-            className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-          >
-            From Account
-          </label>
-          <CustomSelect
-            id="transfer-from"
-            value={fromBudget?.id ?? ""}
-            onChange={handleFromChange}
-            options={selectable.map((b) => ({
-              value: b.id,
-              label: b.name,
-              sublabel: b.currency,
-            }))}
+        {/* Hero Amount Panel */}
+        <div className="rounded-[20px] bg-[#161618] border border-[var(--border)] px-4 py-4">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label htmlFor="transfer-amount" className="text-xs font-medium text-[var(--text-secondary)]">
+              Transfer Amount
+            </label>
+            <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-bold text-white">
+              {fromBudget?.currency ?? "HKD"}
+            </span>
+          </div>
+          <input
+            id="transfer-amount"
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min="0"
+            required
+            disabled={eligibleTargets.length === 0}
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            placeholder="0.00"
+            className="w-full !bg-transparent !border-0 !p-0 !shadow-none text-3xl sm:text-4xl metric-value text-white placeholder:text-white/25 focus:!ring-0 disabled:opacity-40"
           />
         </div>
 
-        <div>
-          <label
-            htmlFor="transfer-to"
-            className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-          >
-            To Account
-          </label>
-          {eligibleTargets.length === 0 ? (
-            <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-3 text-xs text-[var(--text-secondary)]">
-              No other {fromBudget?.currency ?? ""} accounts available. Transfers require two
-              accounts in the same currency.
-            </div>
-          ) : (
+        {/* Visual From -> To Account Flow */}
+        <div className="rounded-[20px] bg-[#161618] border border-[var(--border)] p-4 space-y-3">
+          <div>
+            <label
+              htmlFor="transfer-from"
+              className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5"
+            >
+              From Account
+            </label>
             <CustomSelect
-              id="transfer-to"
-              value={effectiveToId}
-              onChange={setToBudgetId}
-              options={eligibleTargets.map((b) => ({
+              id="transfer-from"
+              value={fromBudget?.id ?? ""}
+              onChange={handleFromChange}
+              options={selectable.map((b) => ({
                 value: b.id,
                 label: b.name,
                 sublabel: b.currency,
               }))}
             />
-          )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#935FF0]/20 text-[#C2A3FF]">
+              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <span className="h-px flex-1 bg-[var(--border)]" aria-hidden="true" />
+          </div>
+
+          <div>
+            <label
+              htmlFor="transfer-to"
+              className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5"
+            >
+              To Account
+            </label>
+            {eligibleTargets.length === 0 ? (
+              <div className="rounded-[14px] border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 py-3 text-xs text-[var(--text-secondary)]">
+                No other {fromBudget?.currency ?? ""} accounts available. Transfers require two
+                accounts in the same currency.
+              </div>
+            ) : (
+              <CustomSelect
+                id="transfer-to"
+                value={effectiveToId}
+                onChange={setToBudgetId}
+                options={eligibleTargets.map((b) => ({
+                  value: b.id,
+                  label: b.name,
+                  sublabel: b.currency,
+                }))}
+              />
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label
-              htmlFor="transfer-amount"
-              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-            >
-              Amount ({fromBudget?.currency ?? "HKD"})
-            </label>
-            <input
-              id="transfer-amount"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0"
-              required
-              disabled={eligibleTargets.length === 0}
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder="100"
-              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)] disabled:opacity-50"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="transfer-date"
-              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
-            >
-              Date
-            </label>
-            <input
-              id="transfer-date"
-              type="date"
-              required
-              disabled={eligibleTargets.length === 0}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] disabled:opacity-50"
-            />
-          </div>
+        <div>
+          <label
+            htmlFor="transfer-date"
+            className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5"
+          >
+            Date
+          </label>
+          <input
+            id="transfer-date"
+            type="date"
+            required
+            disabled={eligibleTargets.length === 0}
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] disabled:opacity-50"
+          />
         </div>
 
         <div>

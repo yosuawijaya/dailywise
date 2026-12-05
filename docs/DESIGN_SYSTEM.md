@@ -1,28 +1,31 @@
 # Design System
 
 Source of truth: `src/app/globals.css` (tokens) + `src/components/ui/*` (primitives) + `src/components/wallet/WalletCard.tsx` (physical bank cards).
-**Theme Policy:** Permanent **Premium Dark Mode Only** (Apple Wallet & modern iOS inspired). Light Mode and Theme Switchers do not exist.
+**Theme Policy:** Permanent **Gen Z Dark-Only Lifestyle Fintech**. Deep charcoal canvas with expressive lavender, electric blue, fresh mint, and restrained electric lime accents. Light Mode and Theme Switchers do not exist.
 
 ## Tokens (`:root` in `globals.css`)
 | Token | Value | Use |
 |---|---|---|
-| `--bg` | `#0B0C0F` | Deep charcoal/near-black main canvas (`html`, `body`, `themeColor`) |
-| `--surface` | `#14161B` | Primary card & modal surfaces |
-| `--surface-subtle` | `#1B1E25` | Inset rows, secondary fills, quiet containers |
-| `--surface-elevated` | `#222630` | Active segmented tabs, dropdown menus, chart tooltips |
-| `--text-primary` / `--text-secondary` / `--text-muted` | `#F3F5F8` / `#A4ACBA` / `#7F8796` | WCAG AA readable text hierarchy |
-| `--border` / `--border-strong` | `#252933` / `#353B48` | Subtle dividers / interactive input & button borders |
-| `--accent` / `--accent-text` / `--accent-soft` | `#6E9BE8` / `#8CB4F5` / `rgba(110,155,232,0.14)` | Restrained financial blue |
-| `--success*` / `--warning*` / `--danger*` | Muted emerald / amber / coral | Status semantics (always paired with text/icon) |
-| `--glass-bg` / `--glass-border` | `rgba(11,12,15,0.94)` / `rgba(255,255,255,0.08)` | Reserved strictly for top nav & mobile bottom nav |
+| `--bg` | `#0C0D11` | Deep charcoal main canvas (`html`, `body`, `themeColor`) |
+| `--surface` | `#15171F` | Primary card & modal surfaces |
+| `--surface-subtle` | `#1D202B` | Inset rows, secondary fills, quiet containers |
+| `--surface-elevated` | `#252938` | Active segmented tabs, dropdown menus, chart tooltips |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#F5F6FA` / `#B4BBCB` / `#8A93A6` | WCAG AA readable text hierarchy |
+| `--border` / `--border-strong` | `#262A36` / `#383E4F` | Subtle dividers / interactive input & button borders |
+| `--accent` / `--accent-text` / `--accent-soft` | `#A78BFA` / `#C4B5FD` / `rgba(167,139,250,0.16)` | Soft Lavender primary accent & interactive focus |
+| `--blue` / `--blue-text` / `--blue-soft` | `#60A5FA` / `#93C5FD` / `rgba(96,165,250,0.15)` | Electric Blue charts & category bars |
+| `--lime` / `--lime-text` / `--lime-soft` | `#BEF264` / `#D9F99D` / `rgba(190,242,100,0.14)` | Restrained Electric Lime for safe-daily highlights |
+| `--success*` / `--warning*` / `--danger*` | Fresh Mint (`#34D399`) / Warm Apricot (`#FBBF24`) / Soft Coral (`#FB7185`) | Semantic statuses (always paired with text/icon) |
+| `--glass-bg` / `--glass-border` | `rgba(12,13,17,0.92)` / `rgba(255,255,255,0.08)` | Reserved strictly for top nav & mobile bottom nav |
 
-## Visual Discipline
-- **No neon, no colored glow, no heavy glassmorphism, no decorative clutter.** Depth comes from subtle dark tonal separation (`#0B0C0F` → `#14161B` → `#1B1E25` → `#222630`) and crisp `1px` borders.
-- **No startup flash:** `layout.tsx` sets `colorScheme: "dark"`, `themeColor: "#0B0C0F"`, and `bg-[#0B0C0F]` on `<html>` and `<body>`.
+## Visual Discipline & Page Titles
+- **No visual main page titles:** Top-level routes (`Wallet`, `Insights`, `Planning`, `Settings`, `Activity`, `Budgets`) keep an `sr-only` `<h1>` for screen readers with zero visible page titles in content or header. Visual hierarchy comes from cards, hero metrics, and section headings.
+- **Tasteful expressiveness:** No chaotic neon glow or heavy glassmorphism. Depth comes from charcoal-graphite surface steps (`#0C0D11` → `#15171F` → `#1D202B` → `#252938`), crisp `1px` borders, and semantic color accents.
+- **No startup flash:** `layout.tsx` sets `colorScheme: "dark"`, `themeColor: "#0C0D11"`, and `bg-[#0C0D11]` on `<html>` and `<body>`.
 
-## Realistic Physical Bank Cards (`WalletCard.tsx`, `cardThemes.ts`)
+## Expressive Physical Bank Cards (`WalletCard.tsx`, `cardThemes.ts`)
 - **Proportions:** ISO/IEC 7810 ID-1 bank card ratio (`aspect-[1.586/1]`), responsive across mobile (`328×207px` at 375px) and desktop (`540×340px`).
-- **Physical Finishes:** 6 distinct anodized/matte finishes (`Matte Obsidian`, `Brushed Sapphire`, `Private Emerald`, `Anodized Slate`, `Titanium Bronze`, `Deep Bordeaux`) with diagonal brushed sheen and `inset` top specular rim highlight.
+- **Lifestyle Colorways:** 6 expressive finishes (`Midnight Lavender`, `Electric Indigo`, `Mint Noir`, `Cyber Slate`, `Warm Sand`, `Velvet Berry`) with brushed metallic sheen, `inset` top specular rim highlight, and lime daily-allowance pill.
 - **Details:** Metallic silver/gold EMV chip SVG, subtle contactless wave symbol, deterministic decorative masked suffix (`•••• •••• •••• 1234` — never real PAN/CVV/expiry), non-affiliated geometric dual-ring emblem, and slim utilization bar.
 
 ## Typography, Sizing & Primitives

@@ -240,6 +240,34 @@ export interface CategoryLimitCalculation {
   status: "safe" | "warning" | "exceeded";
 }
 
+export type SavingsGoalStatus = "active" | "completed" | "paused";
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  currency: CurrencyCode;
+  /** Target amount in integer minor units. */
+  targetAmount: number;
+  /** Saved amount so far in integer minor units. */
+  savedAmount: number;
+  /** Optional YYYY-MM-DD target date. */
+  targetDate?: string;
+  /** Optional linked wallet ID for context. */
+  linkedBudgetId?: string | null;
+  status: SavingsGoalStatus;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavingsGoalCalculation {
+  goal: SavingsGoal;
+  remainingAmount: number;
+  progressPercentage: number;
+  isCompleted: boolean;
+  daysRemaining: number | null;
+}
+
 export type ThemePreference = "dark";
 export type NumberFormatPreference = "standard" | "compact";
 
@@ -251,6 +279,7 @@ export interface AppSettings {
   preferences: {
     numberFormat: NumberFormatPreference;
     showDecimals: boolean;
+    hideBalances?: boolean;
   };
   updatedAt: string;
 }
@@ -327,5 +356,6 @@ export interface BackupPayload {
     categories?: CustomCategory[];
     monthlyBudgets?: MonthlyBudget[];
     categoryLimits?: CategoryLimit[];
+    savingsGoals?: SavingsGoal[];
   };
 }

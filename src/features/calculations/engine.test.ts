@@ -4,8 +4,16 @@ import {
   calculateBudget,
   calculateCategoryLimit,
   calculateMonthlyBudget,
+  calculateSavingsGoal,
 } from "./engine";
-import type { Budget, CategoryLimit, Expense, MonthlyBudget, Transaction } from "@/types/domain";
+import type {
+  Budget,
+  CategoryLimit,
+  Expense,
+  MonthlyBudget,
+  SavingsGoal,
+  Transaction,
+} from "@/types/domain";
 import { toMinorUnits } from "@/lib/currency";
 
 function makeBudget(overrides: Partial<Budget> = {}): Budget {
@@ -538,5 +546,30 @@ describe("Dailywise Calculation Engine", () => {
     expect(exceeded.status).toBe("exceeded");
     expect(exceeded.utilizationPercentage).toBe(110);
     expect(exceeded.remainingAmount).toBe(-2000);
+  });
+
+  it("calculates savings goal progress, remaining amount, completion, and days left", () => {
+    const goal: SavingsGoal = {
+      id: "g1",
+      name: "Emergency Fund",
+      currency: "USD",
+      targetAmount: 500000, // $5,000
+      savedAmount: 150000, // $1,500
+      targetDate: "2026-12-31",
+      status: "active",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+
+    const progress = calculateSavingsGoal(goal, "2026-12-01");
+    expect(progress.progressPercentage).toBe(30);
+    expect(progress.remainingAmount).toBe(350000);
+    expect(progress.isCompleted).toBe(false);
+    expect(progress.daysRemaining).toBe(30);
+
+    const completed = calculateSavingsGoal({ ...goal, savedAmount: 550000 }, "2026-12-01");
+    expect(completed.progressPercentage).toBe(100);
+    expect(completed.remainingAmount).toBe(0);
+    expect(completed.isCompleted).toBe(true);
   });
 });

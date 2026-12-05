@@ -81,8 +81,8 @@ export default function SettingsPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-[780px] mx-auto space-y-6">
-        <h1 className="page-title">Settings</h1>
+      <div className="max-w-[960px] mx-auto space-y-6">
+        <h1 className="sr-only">Settings</h1>
         <LoadingState label="Loading settings..." />
       </div>
     );
@@ -232,10 +232,8 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="max-w-[780px] mx-auto space-y-6">
-      <header>
-        <h1 className="page-title">Settings</h1>
-      </header>
+    <div className="max-w-[960px] mx-auto space-y-6">
+      <h1 className="sr-only">Settings</h1>
 
       {/* Budget Defaults */}
       <section className="surface-card p-5 sm:p-6 space-y-5">
@@ -308,10 +306,10 @@ export default function SettingsPage() {
                   aria-checked={settings.preferences.numberFormat === opt.value}
                   onClick={() => handleNumberFormat(opt.value)}
                   className={cn(
-                    "min-h-[44px] rounded-[12px] px-3 text-xs font-semibold border transition-colors",
+                    "min-h-[44px] rounded-full px-3.5 text-xs font-bold border transition-all",
                     settings.preferences.numberFormat === opt.value
-                      ? "bg-[var(--text-primary)] text-[var(--surface)] border-transparent"
-                      : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+                      ? "bg-[#C0EF00] text-[#161618] border-transparent"
+                      : "bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:text-white"
                   )}
                 >
                   {opt.label}
@@ -341,7 +339,7 @@ export default function SettingsPage() {
           <div
             role="tablist"
             aria-label="Category type"
-            className="inline-flex rounded-[12px] bg-[var(--surface-subtle)] p-1 border border-[var(--border)]"
+            className="inline-flex rounded-full bg-[var(--surface-subtle)] p-1 border border-[var(--border)]"
           >
             {(["expense", "income"] as const).map((kind) => (
               <button
@@ -354,10 +352,10 @@ export default function SettingsPage() {
                   setEditingCatId(null);
                 }}
                 className={cn(
-                  "min-h-[44px] rounded-[9px] px-3.5 text-xs font-semibold capitalize transition-colors",
+                  "min-h-[44px] rounded-full px-4 text-xs font-bold capitalize transition-all",
                   catTab === kind
-                    ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-sm"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    ? "bg-[#C0EF00] text-[#161618]"
+                    : "text-[var(--text-secondary)] hover:text-white"
                 )}
               >
                 {kind}

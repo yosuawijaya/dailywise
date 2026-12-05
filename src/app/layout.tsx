@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { AppShell } from "@/components/navigation/AppShell";
@@ -9,6 +9,13 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -32,7 +39,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B0C0F",
+  themeColor: "#161618",
   colorScheme: "dark",
   viewportFit: "cover",
 };
@@ -45,11 +52,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} dark h-full bg-[#0B0C0F] text-[#F3F5F8]`}
-      style={{ colorScheme: "dark", backgroundColor: "#0B0C0F" }}
+      className={`${plusJakartaSans.variable} ${spaceGrotesk.variable} dark h-full bg-[#161618] text-white`}
+      style={{ colorScheme: "dark", backgroundColor: "#161618" }}
       suppressHydrationWarning
     >
-      <body className="min-h-full bg-[#0B0C0F] text-[#F3F5F8] font-sans antialiased">
+      <body className="min-h-full bg-[#161618] text-white font-sans antialiased">
         <AppProviders>
           <Suspense fallback={<div className="min-h-dvh bg-[var(--bg)]" />}>
             <AppShell>{children}</AppShell>

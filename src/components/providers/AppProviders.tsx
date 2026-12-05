@@ -24,17 +24,43 @@ export function useToast() {
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
+  const [waitingWorker, setWaitingWorker] = React.useState<ServiceWorker | null>(null);
 
   React.useEffect(() => {
     document.documentElement.classList.add("dark");
     ensureSettings().catch(() => {});
   }, []);
 
-  // Register offline Service Worker (strictly separate from IndexedDB)
+  // Register offline Service Worker and surface non-destructive PWA update prompt
   React.useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
-    }
+    if (!("serviceWorker" in navigator)) return;
+    let refreshing = false;
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
+
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => {
+        if (reg.waiting) setWaitingWorker(reg.waiting);
+        reg.addEventListener("updatefound", () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener("statechange", () => {
+            if (installing.state === "installed" && navigator.serviceWorker.controller) {
+              setWaitingWorker(installing);
+            }
+          });
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
+    };
   }, []);
 
   const showToast = React.useCallback((message: string, tone: ToastItem["tone"] = "success") => {
@@ -52,6 +78,21 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
+      {waitingWorker && (
+        <div
+          role="status"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-elevated)] px-4 py-2.5 shadow-[var(--shadow-elevated)] text-xs font-medium text-[var(--text-primary)]"
+        >
+          <span>Update available</span>
+          <button
+            type="button"
+            onClick={() => waitingWorker.postMessage({ type: "SKIP_WAITING" })}
+            className="min-h-[32px] rounded-[8px] bg-[var(--text-primary)] text-[var(--bg)] px-2.5 font-semibold hover:opacity-90 transition-opacity"
+          >
+            Refresh
+          </button>
+        </div>
+      )}
       <div
         aria-live="polite"
         aria-atomic="true"

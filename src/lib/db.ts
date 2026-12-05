@@ -8,6 +8,8 @@ import type {
   Expense,
   ExpenseStatus,
   MonthlyBudget,
+  SavingsGoal,
+  SavingsGoalStatus,
   Transaction,
   TransactionCategory,
   TransactionType,
@@ -16,7 +18,7 @@ import type {
 import { generateId } from "@/lib/utils";
 import { getTodayISO } from "@/lib/date";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export class DailywiseDB extends Dexie {
   budgets!: EntityTable<Budget, "id">;
@@ -27,6 +29,7 @@ export class DailywiseDB extends Dexie {
   categories!: EntityTable<CustomCategory, "id">;
   monthlyBudgets!: EntityTable<MonthlyBudget, "id">;
   categoryLimits!: EntityTable<CategoryLimit, "id">;
+  savingsGoals!: EntityTable<SavingsGoal, "id">;
 
   constructor() {
     super("DailywiseDB");
@@ -44,6 +47,16 @@ export class DailywiseDB extends Dexie {
       transfers: "id, fromBudgetId, toBudgetId, currency, date, createdAt",
       categories: "id, name, kind, createdAt",
     });
+    this.version(3).stores({
+      budgets: "id, status, currency, startDate, endDate, updatedAt",
+      expenses: "id, budgetId, type, status, nextDueDate, updatedAt",
+      transactions: "id, budgetId, expenseId, category, type, date, createdAt",
+      settings: "id",
+      transfers: "id, fromBudgetId, toBudgetId, currency, date, createdAt",
+      categories: "id, name, kind, createdAt",
+      monthlyBudgets: "id, period, currency, budgetId, updatedAt",
+      categoryLimits: "id, period, currency, category, updatedAt",
+    });
     this.version(SCHEMA_VERSION).stores({
       budgets: "id, status, currency, startDate, endDate, updatedAt",
       expenses: "id, budgetId, type, status, nextDueDate, updatedAt",
@@ -53,6 +66,7 @@ export class DailywiseDB extends Dexie {
       categories: "id, name, kind, createdAt",
       monthlyBudgets: "id, period, currency, budgetId, updatedAt",
       categoryLimits: "id, period, currency, category, updatedAt",
+      savingsGoals: "id, currency, status, targetDate, updatedAt",
     });
   }
 }
@@ -712,6 +726,111 @@ export async function deleteCategoryLimit(id: string): Promise<void> {
   await db.categoryLimits.delete(id);
 }
 
+export interface CreateSavingsGoalInput {
+  name: string;
+  currency: CurrencyCode;
+  targetAmount: number;
+  savedAmount?: number;
+  targetDate?: string;
+  linkedBudgetId?: string | null;
+  notes?: string;
+}
+
+export async function createSavingsGoal(
+  input: CreateSavingsGoalInput
+): Promise<SavingsGoal> {
+  const trimmedName = input.name.trim();
+  if (!trimmedName) throw new Error("Goal name cannot be empty.");
+  const targetAmount = Math.round(input.targetAmount);
+  if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+    throw new Error("Target amount must be greater than zero.");
+  }
+  const savedAmount = Math.max(0, Math.round(input.savedAmount ?? 0));
+  const status: SavingsGoalStatus = savedAmount >= targetAmount ? "completed" : "active";
+  const now = new Date().toISOString();
+
+  const created: SavingsGoal = {
+    id: generateId(),
+    name: trimmedName,
+    currency: input.currency,
+    targetAmount,
+    savedAmount,
+    targetDate: input.targetDate || undefined,
+    linkedBudgetId: input.linkedBudgetId || null,
+    status,
+    notes: input.notes?.trim() || undefined,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.savingsGoals.add(created);
+  return created;
+}
+
+export async function updateSavingsGoal(
+  id: string,
+  patch: Partial<Omit<SavingsGoal, "id" | "createdAt">>
+): Promise<void> {
+  const existing = await db.savingsGoals.get(id);
+  if (!existing) throw new Error("Savings goal not found.");
+
+  const nextName = (patch.name ?? existing.name).trim();
+  if (!nextName) throw new Error("Goal name cannot be empty.");
+  const nextTarget =
+    patch.targetAmount !== undefined ? Math.round(patch.targetAmount) : existing.targetAmount;
+  if (!Number.isFinite(nextTarget) || nextTarget <= 0) {
+    throw new Error("Target amount must be greater than zero.");
+  }
+  const nextSaved =
+    patch.savedAmount !== undefined
+      ? Math.max(0, Math.round(patch.savedAmount))
+      : existing.savedAmount;
+  const nextStatus: SavingsGoalStatus =
+    patch.status ?? (nextSaved >= nextTarget ? "completed" : "active");
+
+  await db.savingsGoals.update(id, {
+    ...patch,
+    name: nextName,
+    targetAmount: nextTarget,
+    savedAmount: nextSaved,
+    status: nextStatus,
+    notes: patch.notes !== undefined ? patch.notes.trim() || undefined : existing.notes,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export async function contributeToSavingsGoal(
+  id: string,
+  deltaAmount: number
+): Promise<SavingsGoal> {
+  const delta = Math.round(deltaAmount);
+  if (!Number.isFinite(delta) || delta === 0) {
+    throw new Error("Contribution amount must be non-zero.");
+  }
+
+  let updated!: SavingsGoal;
+  await db.transaction("rw", db.savingsGoals, async () => {
+    const existing = await db.savingsGoals.get(id);
+    if (!existing) throw new Error("Savings goal not found.");
+
+    const nextSaved = Math.max(0, existing.savedAmount + delta);
+    const nextStatus: SavingsGoalStatus =
+      nextSaved >= existing.targetAmount ? "completed" : "active";
+    const now = new Date().toISOString();
+
+    await db.savingsGoals.update(id, {
+      savedAmount: nextSaved,
+      status: nextStatus,
+      updatedAt: now,
+    });
+    updated = { ...existing, savedAmount: nextSaved, status: nextStatus, updatedAt: now };
+  });
+  return updated;
+}
+
+export async function deleteSavingsGoal(id: string): Promise<void> {
+  await db.savingsGoals.delete(id);
+}
+
 export async function clearAllData(): Promise<void> {
   await db.transaction(
     "rw",
@@ -724,6 +843,7 @@ export async function clearAllData(): Promise<void> {
       db.categories,
       db.monthlyBudgets,
       db.categoryLimits,
+      db.savingsGoals,
     ],
     async () => {
       await db.budgets.clear();
@@ -734,6 +854,7 @@ export async function clearAllData(): Promise<void> {
       await db.categories.clear();
       await db.monthlyBudgets.clear();
       await db.categoryLimits.clear();
+      await db.savingsGoals.clear();
     }
   );
 }

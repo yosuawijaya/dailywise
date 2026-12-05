@@ -3,41 +3,48 @@
 :root {
   color-scheme: dark;
 
-  /* Premium Dark Mode tonal hierarchy (Apple Wallet / modern iOS inspired) */
-  --bg: #0B0C0F;
-  --surface: #14161B;
-  --surface-subtle: #1B1E25;
-  --surface-elevated: #222630;
-  --glass-bg: rgba(11, 12, 15, 0.94);
-  --glass-border: rgba(255, 255, 255, 0.08);
+  /* Dailywise Gen Z Fintech Palette (#161618 / #C0EF00 / #935FF0) */
+  --bg: #161618;
+  --surface: #1E1E22;
+  --surface-subtle: #26262C;
+  --surface-elevated: #2F2F37;
+  --glass-bg: rgba(22, 22, 24, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.1);
 
-  --text-primary: #F3F5F8;
-  --text-secondary: #AEB6C4;
-  --text-muted: #8E96A6;
+  --text-primary: #FFFFFF;
+  --text-secondary: #BCBCBC;
+  --text-muted: #8E8E96;
 
-  --border: #252933;
-  --border-strong: #353B48;
+  --border: #2C2C34;
+  --border-strong: #3E3E48;
 
-  /* Restrained accents with high contrast on dark surfaces */
-  --accent: #6E9BE8;
-  --accent-text: #8CB4F5;
-  --accent-soft: rgba(110, 155, 232, 0.14);
+  /* Expressive Bitter Lime + Lavender Indigo Semantics */
+  --accent: #935FF0;
+  --accent-text: #C2A3FF;
+  --accent-soft: rgba(147, 95, 240, 0.18);
 
-  --success: #4FAF84;
-  --success-text: #6AD0A2;
-  --success-soft: rgba(79, 175, 132, 0.14);
+  --blue: #60A5FA;
+  --blue-text: #93C5FD;
+  --blue-soft: rgba(96, 165, 250, 0.15);
 
-  --warning: #D9A052;
-  --warning-text: #F0BE78;
-  --warning-soft: rgba(217, 160, 82, 0.15);
+  --lime: #C0EF00;
+  --lime-text: #D6FF33;
+  --lime-soft: rgba(192, 239, 0, 0.16);
 
-  --danger: #DC6E72;
-  --danger-text: #F29396;
-  --danger-soft: rgba(220, 110, 114, 0.15);
+  --success: #4ADE80;
+  --success-text: #6EE7B7;
+  --success-soft: rgba(74, 222, 128, 0.15);
 
-  /* Subtle elevation shadows — no glow, no neon */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px -12px rgba(0, 0, 0, 0.55);
-  --shadow-elevated: 0 8px 24px -6px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.45);
+  --warning: #FBBF24;
+  --warning-text: #FCD34D;
+  --warning-soft: rgba(251, 191, 36, 0.15);
+
+  --danger: #FB7185;
+  --danger-text: #FDA4AF;
+  --danger-soft: rgba(251, 113, 133, 0.15);
+
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 28px -14px rgba(0, 0, 0, 0.6);
+  --shadow-elevated: 0 12px 32px -8px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 @layer base {
@@ -55,7 +62,6 @@
     overflow-x: hidden;
   }
 
-  /* Interactive pointer affordance */
   a[href],
   button:not(:disabled),
   summary,
@@ -77,7 +83,6 @@
     cursor: not-allowed;
   }
 
-  /* Consistent form input appearance, recessed dark fill, and crisp focus ring */
   input[type="text"],
   input[type="number"],
   input[type="search"],
@@ -109,7 +114,6 @@
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
-  /* Clean numeric money inputs without browser spinner arrows */
   input[type="number"]::-webkit-outer-spin-button,
   input[type="number"]::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -121,7 +125,6 @@
     appearance: textfield;
   }
 
-  /* Consistent iOS Safari date & month input sizing and dark calendar icon */
   input[type="date"],
   input[type="month"] {
     -webkit-appearance: none;
@@ -136,7 +139,6 @@
     color-scheme: dark;
   }
 
-  /* Visible keyboard focus ring */
   :focus-visible {
     outline: 2px solid var(--accent-text);
     outline-offset: 2px;
@@ -146,22 +148,6 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "cv01" 1;
-}
-
-.page-title {
-  width: 100%;
-  text-align: center;
-  font-size: 1.625rem;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--text-primary);
-}
-
-@media (min-width: 640px) {
-  .page-title {
-    font-size: 1.875rem;
-  }
 }
 
 .section-title {
@@ -188,11 +174,16 @@
 }
 
 .metric-value {
+  font-family: var(--font-display), var(--font-plus-jakarta), sans-serif;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "cv01" 1;
   font-weight: 700;
-  letter-spacing: -0.022em;
-  line-height: 1.15;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-plus-jakarta), sans-serif;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -204,24 +195,23 @@
   scrollbar-width: none;
 }
 
-/* Subtle dark translucent chrome reserved strictly for top bar and mobile bottom nav */
 .glass-chrome {
   background-color: var(--glass-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-color: var(--glass-border);
 }
 
 .surface-card {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: 22px;
 }
 
 .surface-card-elevated {
   background-color: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: 24px;
   box-shadow: var(--shadow-card);
 }
 

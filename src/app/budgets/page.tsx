@@ -85,24 +85,21 @@ export default function BudgetsPage() {
 
   return (
     <div className="max-w-[920px] mx-auto space-y-6">
-      <header className="space-y-4">
-        <h1 className="page-title">Budgets</h1>
-
-        {(activeBudgets.length > 0 || tab === "archived") && (
-          <div className="flex justify-end">
-            <Button
-              variant="primary"
-              onClick={() => {
-                setEditingBudget(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>New Budget</span>
-            </Button>
-          </div>
-        )}
-      </header>
+      <h1 className="sr-only">Budgets</h1>
+      {(activeBudgets.length > 0 || tab === "archived") && (
+        <div className="flex justify-end">
+          <Button
+            variant="primary"
+            onClick={() => {
+              setEditingBudget(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>New Wallet</span>
+          </Button>
+        </div>
+      )}
 
       <div className="flex items-center gap-2" role="tablist" aria-label="Budget status filter">
         <button
