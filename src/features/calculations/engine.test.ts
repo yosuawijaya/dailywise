@@ -4,7 +4,11 @@ import {
   calculateBudget,
   calculateCategoryLimit,
   calculateMonthlyBudget,
+  calculateMonthlyRecap,
   calculateSavingsGoal,
+  calculateSpendingForecast,
+  deriveFinancialObservations,
+  suggestCategoryFromDescription,
 } from "./engine";
 import type {
   Budget,
@@ -571,5 +575,133 @@ describe("Dailywise Calculation Engine", () => {
     expect(completed.progressPercentage).toBe(100);
     expect(completed.remainingAmount).toBe(0);
     expect(completed.isCompleted).toBe(true);
+  });
+
+  it("derives honest financial observations from real transactions", () => {
+    const txs: Transaction[] = [
+      {
+        id: "t1",
+        budgetId: "b1",
+        expenseId: null,
+        amount: 200000, // $2,000 income
+        category: "Salary",
+        type: "income",
+        description: "Paycheck",
+        date: "2026-12-01",
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "t2",
+        budgetId: "b1",
+        expenseId: null,
+        amount: 60000, // $600 Bills (Tue)
+        category: "Bills",
+        type: "expense",
+        description: "Internet",
+        date: "2026-12-01",
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "t3",
+        budgetId: "b1",
+        expenseId: null,
+        amount: 40000, // $400 Food (Wed)
+        category: "Food",
+        type: "expense",
+        description: "Groceries",
+        date: "2026-12-02",
+        createdAt: "2026-12-02T00:00:00Z",
+        updatedAt: "2026-12-02T00:00:00Z",
+      },
+    ];
+
+    const obs = deriveFinancialObservations(txs);
+    // Income = 2000, Expenses = 1000 => 50% savings rate
+    expect(obs.savingsRatePct).toBe(50);
+    expect(obs.topCategory).toEqual({ name: "Bills", amount: 60000, sharePct: 60 });
+    expect(obs.avgSpendPerActiveDay).toBe(50000);
+    expect(obs.busiestWeekday).toBe("Tuesday");
+    expect(obs.expenseCount).toBe(2);
+  });
+
+  it("suggests categories deterministically from history and keywords", () => {
+    const avail = ["Food", "Transportation", "Bills", "Shopping", "Other"];
+    expect(suggestCategoryFromDescription("Starbucks coffee", "expense", avail)).toBe("Food");
+    expect(suggestCategoryFromDescription("Uber ride home", "expense", avail)).toBe("Transportation");
+    expect(suggestCategoryFromDescription("Netflix monthly", "expense", avail)).toBe("Bills");
+    expect(suggestCategoryFromDescription("a", "expense", avail)).toBeNull();
+  });
+
+  it("projects end-of-period spending forecast and monthly recap accurately", () => {
+    const budget = makeBudget({
+      id: "b-recap",
+      name: "Personal Wallet",
+      currency: "USD",
+      totalAmount: 100000, // $1,000
+      reservePercentage: 10,
+    });
+    const txs: Transaction[] = [
+      {
+        id: "r1",
+        budgetId: "b-recap",
+        expenseId: null,
+        amount: 50000, // +$500
+        category: "Salary",
+        type: "income",
+        description: "Freelance",
+        date: "2026-12-01",
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "r2",
+        budgetId: "b-recap",
+        expenseId: null,
+        amount: 20000, // -$200
+        category: "Food",
+        type: "expense",
+        description: "Team Dinner",
+        date: "2026-12-01",
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "r3",
+        budgetId: "b-recap",
+        expenseId: null,
+        amount: 10000, // -$100
+        category: "Transportation",
+        type: "expense",
+        description: "Metro Pass",
+        date: "2026-12-02",
+        createdAt: "2026-12-02T00:00:00Z",
+        updatedAt: "2026-12-02T00:00:00Z",
+      },
+    ];
+
+    const calc = calculateBudget({
+      budget,
+      expenses: [],
+      transactions: txs,
+      asOfDate: "2026-12-02",
+    });
+    const forecast = calculateSpendingForecast(calc, txs);
+    // 2 spend days, total 30000 => avg 15000/day; 4 remaining days => 60000 projected; balance 120000 - 60000 = 60000
+    expect(forecast.avgDailyBurn).toBe(15000);
+    expect(forecast.projectedRemainingSpend).toBe(60000);
+    expect(forecast.projectedEndBalance).toBe(60000);
+    expect(forecast.status).toBe("on_track");
+
+    const recap = calculateMonthlyRecap("2026-12", budget, txs, []);
+    expect(recap.totalIncome).toBe(50000);
+    expect(recap.totalExpenses).toBe(30000);
+    expect(recap.netSaved).toBe(20000);
+    expect(recap.savingsRatePct).toBe(40);
+    expect(recap.topCategory).toEqual({ name: "Food", amount: 20000, sharePct: 67 });
+    expect(recap.biggestExpense?.description).toBe("Team Dinner");
+    expect(recap.activeDaysCount).toBe(2);
+    expect(recap.transactionCount).toBe(3);
   });
 });

@@ -6,9 +6,9 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/Select";
 import { createBudget, updateBudget } from "@/lib/db";
-import { CURRENCY_LIST, fromMinorUnits, toMinorUnits } from "@/lib/currency";
+import { CURRENCY_LIST, formatMoney, fromMinorUnits, toMinorUnits } from "@/lib/currency";
 import { ALL_WEEKDAYS, WEEKDAY_LABELS, addDaysISO, countActiveDaysInRange, getTodayISO } from "@/lib/date";
-import { CARD_THEME_LIST } from "@/lib/cardThemes";
+import { CARD_THEME_LIST, CARD_THEMES } from "@/lib/cardThemes";
 import {
   ACCOUNT_TYPE_OPTIONS,
   type AccountType,
@@ -209,9 +209,75 @@ function BudgetFormModalInner({
           </div>
         )}
 
+        {/* Live Mini Card Preview */}
+        {(() => {
+          const previewTheme = CARD_THEMES[cardTheme] ?? CARD_THEMES.obsidian;
+          const parsedPreview = Number(amountInput);
+          const previewBalance =
+            Number.isFinite(parsedPreview) && parsedPreview > 0
+              ? formatMoney(toMinorUnits(parsedPreview, currency), currency)
+              : `${currency} 0`;
+          const accountLabel =
+            ACCOUNT_TYPE_OPTIONS.find((opt) => opt.value === accountType)?.label ?? "Account";
+          return (
+            <div
+              style={{
+                backgroundColor: previewTheme.swatch,
+                backgroundImage: `${previewTheme.sheen}, ${previewTheme.background}`,
+                borderColor: previewTheme.borderColor,
+              }}
+              className="rounded-[20px] border p-4 text-white flex items-center justify-between gap-3 shadow-[0_12px_28px_-12px_rgba(0,0,0,0.65)]"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-base font-bold truncate">
+                    {name.trim() || "New Wallet Card"}
+                  </span>
+                  <span className="shrink-0 rounded-[5px] bg-white/15 px-1.5 py-0.5 text-[10px] font-bold">
+                    {currency}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[10px] uppercase tracking-[0.12em] text-white/65">
+                  {accountLabel} · {previewTheme.label}
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <p className="text-[10px] uppercase tracking-[0.1em] text-white/65">Initial</p>
+                <p className="font-display text-lg font-bold tabular-nums text-[#C0EF00]">
+                  {previewBalance}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Hero Big-Number Initial Amount */}
+        <div className="rounded-[20px] bg-[#161618] border border-[var(--border)] px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label htmlFor="budget-amount" className="text-xs font-medium text-[var(--text-secondary)]">
+              Initial Balance
+            </label>
+            <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-bold text-white">
+              {currency}
+            </span>
+          </div>
+          <input
+            id="budget-amount"
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min="0"
+            required
+            value={amountInput}
+            onChange={(e) => setAmountInput(e.target.value)}
+            placeholder="0.00"
+            className="w-full !bg-transparent !border-0 !p-0 !shadow-none text-3xl metric-value text-white placeholder:text-white/25 focus:!ring-0"
+          />
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label htmlFor="budget-name" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+            <label htmlFor="budget-name" className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
               Wallet Name
             </label>
             <input
@@ -221,47 +287,12 @@ function BudgetFormModalInner({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Main Bank, Daily Cash"
-              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
             />
           </div>
 
           <div>
-            <label htmlFor="budget-account-type" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
-              Account Type
-            </label>
-            <CustomSelect
-              id="budget-account-type"
-              value={accountType}
-              onChange={(val) => setAccountType(val as AccountType)}
-              options={ACCOUNT_TYPE_OPTIONS.map((opt) => ({
-                value: opt.value,
-                label: opt.label,
-              }))}
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label htmlFor="budget-amount" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
-              Initial Amount
-            </label>
-            <input
-              id="budget-amount"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0"
-              required
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              placeholder="225"
-              className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="budget-currency" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+            <label htmlFor="budget-currency" className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
               Currency
             </label>
             <CustomSelect
@@ -275,6 +306,21 @@ function BudgetFormModalInner({
               }))}
             />
           </div>
+        </div>
+
+        <div>
+          <label htmlFor="budget-account-type" className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+            Account Type
+          </label>
+          <CustomSelect
+            id="budget-account-type"
+            value={accountType}
+            onChange={(val) => setAccountType(val as AccountType)}
+            options={ACCOUNT_TYPE_OPTIONS.map((opt) => ({
+              value: opt.value,
+              label: opt.label,
+            }))}
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -327,10 +373,10 @@ function BudgetFormModalInner({
                   aria-pressed={selected}
                   onClick={() => toggleDay(day)}
                   className={cn(
-                    "min-h-[44px] rounded-[12px] text-xs font-semibold border transition-colors",
+                    "min-h-[44px] rounded-full text-xs font-bold border transition-all",
                     selected
-                      ? "bg-[var(--text-primary)] text-[var(--surface)] border-transparent"
-                      : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+                      ? "bg-[#C0EF00] text-[#161618] border-transparent"
+                      : "bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:text-white"
                   )}
                 >
                   {WEEKDAY_LABELS[day].short}
@@ -348,7 +394,7 @@ function BudgetFormModalInner({
             >
               Emergency Reserve
             </label>
-            <div className="inline-flex rounded-[10px] bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)]">
+            <div className="inline-flex rounded-full bg-[var(--surface-subtle)] p-1 border border-[var(--border)]">
               {(
                 [
                   { value: "percentage", label: "Percentage (%)" },
@@ -360,10 +406,10 @@ function BudgetFormModalInner({
                   type="button"
                   onClick={() => setReserveMethod(opt.value)}
                   className={cn(
-                    "min-h-[34px] rounded-[8px] px-2.5 text-xs font-semibold transition-colors",
+                    "min-h-[40px] rounded-full px-3 text-xs font-bold transition-all",
                     reserveMethod === opt.value
-                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      ? "bg-[#C0EF00] text-[#161618]"
+                      : "text-[var(--text-secondary)] hover:text-white"
                   )}
                 >
                   {opt.label}
@@ -381,10 +427,10 @@ function BudgetFormModalInner({
                     type="button"
                     onClick={() => setReservePct(String(preset))}
                     className={cn(
-                      "min-h-[36px] px-2.5 py-1 rounded-[8px] text-xs font-semibold border transition-colors",
+                      "min-h-[44px] px-3.5 py-1 rounded-full text-xs font-bold border transition-all",
                       Number(reservePct) === preset
                         ? "bg-[var(--accent-soft)] text-[var(--accent-text)] border-[var(--accent)]"
-                        : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:bg-[var(--surface-subtle)]"
+                        : "bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)] hover:text-white"
                     )}
                   >
                     {preset}%
@@ -456,7 +502,7 @@ function BudgetFormModalInner({
                   className={cn(
                     "inline-flex h-12 w-full items-center justify-center rounded-[12px] text-white transition-transform",
                     selected
-                      ? "ring-2 ring-[var(--accent-text)] ring-offset-2 ring-offset-[var(--surface)] scale-[1.03]"
+                      ? "ring-2 ring-[#C0EF00] ring-offset-2 ring-offset-[var(--surface)] scale-[1.03]"
                       : "opacity-85 hover:opacity-100"
                   )}
                 >

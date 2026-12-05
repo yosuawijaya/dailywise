@@ -447,6 +447,41 @@ export async function deleteTransaction(id: string): Promise<void> {
   });
 }
 
+export async function restoreTransaction(tx: Transaction): Promise<void> {
+  const now = new Date().toISOString();
+
+  await db.transaction("rw", db.transactions, db.expenses, async () => {
+    const existing = await db.transactions.get(tx.id);
+    if (existing) return;
+
+    if (tx.expenseId) {
+      const expense = await db.expenses.get(tx.expenseId);
+      if (expense) {
+        const nextCompleted = Math.min(
+          expense.totalOccurrences,
+          expense.completedOccurrences + 1
+        );
+        const nextActual = expense.actualAmount + tx.amount;
+        const nextStatus: ExpenseStatus =
+          nextCompleted >= expense.totalOccurrences
+            ? expense.type === "fixed"
+              ? "paid"
+              : "completed"
+            : "partial";
+
+        await db.expenses.update(expense.id, {
+          completedOccurrences: nextCompleted,
+          actualAmount: nextActual,
+          status: nextStatus,
+          updatedAt: now,
+        });
+      }
+    }
+
+    await db.transactions.put({ ...tx, updatedAt: now });
+  });
+}
+
 export interface CreateTransferInput {
   fromBudgetId: string;
   toBudgetId: string;

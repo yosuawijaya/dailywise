@@ -14,8 +14,16 @@ import {
   type TransactionType,
 } from "@/types/domain";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
+import { suggestCategoryFromDescription } from "@/features/calculations/engine";
 import { useToast } from "@/components/providers/AppProviders";
+import { getCategoryVisual } from "@/lib/categoryIcons";
 import { cn } from "@/lib/utils";
+
+function getQuickPresets(currency: string): number[] {
+  if (currency === "JPY" || currency === "KRW") return [500, 1000, 3000, 5000];
+  if (currency === "IDR") return [10000, 25000, 50000, 100000];
+  return [5, 10, 25, 50, 100];
+}
 
 interface TransactionFormModalProps {
   open: boolean;
@@ -48,7 +56,7 @@ function TransactionFormModalInner({
   editingTransaction,
 }: TransactionFormModalProps) {
   const { showToast } = useToast();
-  const { expenseCategories, incomeCategories } = useDailywiseData();
+  const { expenseCategories, incomeCategories, transactions, settings } = useDailywiseData();
   const isEditing = Boolean(editingTransaction);
 
   const initialBudget =
@@ -235,6 +243,23 @@ function TransactionFormModalInner({
             placeholder="0.00"
             className="w-full !bg-transparent !border-0 !p-0 !shadow-none text-3xl sm:text-4xl metric-value text-white placeholder:text-white/25 focus:!ring-0"
           />
+          {settings.preferences.quickPresetsEnabled !== false && (
+            <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Quick amount presets">
+              {getQuickPresets(selectedBudget?.currency ?? "USD").map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    const current = Number(amountInput) || 0;
+                    setAmountInput(String(current + preset));
+                  }}
+                  className="min-h-[36px] rounded-full border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-elevated)] active:scale-95 px-3 text-xs font-bold tabular-nums text-[var(--text-secondary)] hover:text-white transition-all"
+                >
+                  +{preset.toLocaleString()}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -271,31 +296,73 @@ function TransactionFormModalInner({
         </div>
 
         <div>
-          <label htmlFor="tx-category" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
+          <span className="block text-xs font-semibold text-[var(--text-secondary)] mb-2">
             Category
-          </label>
-          <CustomSelect
-            id="tx-category"
-            value={category}
-            onChange={(val) => setCategory(val as TransactionCategory)}
-            options={categoryList.map((cat) => ({
-              value: cat,
-              label: cat,
-            }))}
-          />
+          </span>
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="radiogroup"
+            aria-label="Transaction category"
+          >
+            {categoryList.map((cat) => {
+              const selected = category === cat;
+              const visual = getCategoryVisual(cat, isIncome);
+              const Icon = visual.icon;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => setCategory(cat as TransactionCategory)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 min-h-[40px] rounded-full px-3 text-xs font-bold border transition-all",
+                    selected
+                      ? isIncome
+                        ? "bg-[#C0EF00] text-[#161618] border-transparent"
+                        : "bg-[#935FF0] text-white border-transparent"
+                      : "bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)] hover:text-white"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{cat}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div>
-          <label htmlFor="tx-desc" className="block text-sm font-medium text-[var(--text-primary)] mb-1.5">
-            Description
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label htmlFor="tx-desc" className="block text-sm font-medium text-[var(--text-primary)]">
+              Description
+            </label>
+            {(() => {
+              const suggested = suggestCategoryFromDescription(
+                description,
+                type,
+                categoryList,
+                transactions
+              );
+              if (!suggested || suggested === category) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => setCategory(suggested as TransactionCategory)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#C0EF00] px-2.5 py-0.5 text-[11px] font-bold text-[#161618] hover:bg-[#CCF524] transition-colors"
+                >
+                  <span>Suggested: {suggested}</span>
+                </button>
+              );
+            })()}
+          </div>
           <input
             id="tx-desc"
             type="text"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder={isIncome ? "e.g., Monthly salary, Freelance payment" : "e.g., Bus fare, Lunch at canteen"}
-            className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            className="w-full min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
           />
         </div>
 

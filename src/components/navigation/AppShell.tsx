@@ -60,28 +60,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
 
-      {/* Desktop & Tablet Left Navigation Rail */}
+      {/* iPad & Desktop Left Navigation Rail (92px labeled rail on iPad Portrait & Landscape, 232px full sidebar on 1280px+) */}
       <aside
         aria-label="Primary navigation"
-        className="hidden md:flex fixed inset-y-0 left-0 z-30 md:w-[82px] lg:w-[232px] flex-col justify-between border-r border-[var(--border)] bg-[#1A1A1E] px-3 lg:px-4 py-6"
+        className="hidden md:flex fixed inset-y-0 left-0 z-30 md:w-[92px] xl:w-[232px] flex-col justify-between border-r border-[var(--border)] bg-[#1A1A1E] px-2.5 xl:px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.25rem+env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))]"
       >
         <div className="space-y-6">
           {/* Dailywise Brand Logo */}
           <Link
             href="/"
             aria-label="Dailywise home"
-            className="flex items-center justify-center lg:justify-start gap-2.5 px-1 lg:px-2 min-h-[44px] rounded-[14px] hover:bg-white/[0.04] transition-colors"
+            className="flex items-center justify-center xl:justify-start gap-2.5 px-1 xl:px-2 min-h-[44px] rounded-[14px] hover:bg-white/[0.04] transition-colors"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/icons/icon-192.png"
+              src="/icons/icon-192.png?v=2"
               alt=""
               aria-hidden="true"
               width={36}
               height={36}
               className="h-9 w-9 shrink-0 rounded-[11px] border border-white/10 shadow-[0_6px_16px_-4px_rgba(147,95,240,0.45)] object-cover"
             />
-            <span className="hidden lg:inline font-display text-[16px] font-bold tracking-tight text-white">
+            <span className="hidden xl:inline font-display text-[16px] font-bold tracking-tight text-white">
               Dailywise
             </span>
           </Link>
@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-current={active ? "page" : undefined}
                   title={item.label}
                   className={cn(
-                    "relative flex items-center justify-center lg:justify-start gap-3 min-h-[46px] rounded-[14px] px-2.5 lg:px-3.5 text-sm transition-colors",
+                    "relative flex flex-col xl:flex-row items-center justify-center xl:justify-start gap-1 xl:gap-3 min-h-[52px] xl:min-h-[46px] rounded-[14px] px-2 xl:px-3.5 py-1.5 xl:py-0 text-[11px] xl:text-sm transition-colors",
                     active
                       ? "text-[var(--text-primary)] font-semibold"
                       : "text-[var(--text-secondary)] font-medium hover:text-[var(--text-primary)] hover:bg-white/[0.04]"
@@ -114,12 +114,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   )}
                   <Icon
                     className={cn(
-                      "relative z-10 h-[19px] w-[19px] shrink-0",
+                      "relative z-10 h-[20px] w-[20px] shrink-0",
                       active ? "text-[var(--accent-text)]" : "text-[var(--text-secondary)]"
                     )}
                     aria-hidden="true"
                   />
-                  <span className="relative z-10 hidden lg:inline truncate">{item.label}</span>
+                  <span className="relative z-10 truncate">{item.label}</span>
                 </Link>
               );
             })}
@@ -134,7 +134,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="w-full min-h-[46px] rounded-full bg-[#C0EF00] text-[#161618] hover:bg-[#CCF524] active:scale-[0.98] font-bold text-sm flex items-center justify-center gap-2 px-3 shadow-[0_10px_24px_-8px_rgba(192,239,0,0.45)] transition-all"
             >
               <Plus className="h-4.5 w-4.5 stroke-[2.5] shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Quick Add</span>
+              <span className="hidden xl:inline">Quick Add</span>
             </button>
           </div>
         </div>
@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="hidden lg:inline">Offline mode</span>
             </div>
           ) : (
-            <div className="hidden lg:flex items-center gap-2 rounded-[12px] bg-white/[0.03] border border-[var(--border)] px-3 py-2 text-[11px] text-[var(--text-muted)]">
+            <div className="hidden xl:flex items-center gap-2 rounded-[12px] bg-white/[0.03] border border-[var(--border)] px-3 py-2 text-[11px] text-[var(--text-muted)]">
               <ShieldCheck className="h-3.5 w-3.5 text-[var(--success-text)] shrink-0" aria-hidden="true" />
               <span>Local-first & private</span>
             </div>
@@ -162,9 +162,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Canvas */}
       <main
         id="main-content"
-        className="flex-1 min-w-0 w-full md:pl-[82px] lg:pl-[232px]"
+        className="flex-1 min-w-0 w-full md:pl-[92px] xl:pl-[232px]"
       >
-        <div className="w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-7 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-14">
+        <div className="w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-7 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-[calc(3rem+env(safe-area-inset-bottom))] pr-[max(1rem,env(safe-area-inset-right))]">
           {isOffline && (
             <div className="md:hidden mb-3 flex justify-end">
               <span

@@ -41,6 +41,7 @@ import {
   calculateCategoryLimit,
   calculateMonthlyBudget,
   calculateSavingsGoal,
+  calculateSpendingForecast,
   getRemainingOccurrences,
 } from "@/features/calculations/engine";
 import type {
@@ -496,11 +497,11 @@ export default function PlanningPage() {
         </div>
       </div>
 
-      {/* Internal Section Tabs */}
+      {/* Internal Section Tabs (3-col wrap on iPhone so nothing clips, single pill bar on iPad+) */}
       <div
         role="tablist"
         aria-label="Planning sections"
-        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--surface)] p-1"
+        className="grid grid-cols-3 sm:flex items-center gap-1 rounded-[20px] sm:rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5"
       >
         {PLANNING_TABS.map((tab, idx) => {
           const active = activeTab === tab.id;
@@ -622,6 +623,93 @@ export default function PlanningPage() {
               </div>
             </div>
           </section>
+
+          {/* Stage 7 Smart Features: End-of-Period Burn-Rate Forecast & Recurring Subscriptions */}
+          {(() => {
+            const forecast = calculateSpendingForecast(calc, transactions);
+            const recurringExps = budgetExpenses.filter(
+              (e) => e.frequency === "monthly" || e.frequency === "quarterly" || e.frequency === "yearly"
+            );
+            const monthlyRecurringMinor = recurringExps.reduce((sum, e) => {
+              const unit = e.type === "fixed" ? e.fixedAmount : e.expectedAmount;
+              if (e.frequency === "monthly") return sum + unit;
+              if (e.frequency === "quarterly") return sum + Math.round(unit / 3);
+              if (e.frequency === "yearly") return sum + Math.round(unit / 12);
+              return sum;
+            }, 0);
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <section className="surface-card p-5 space-y-2.5" aria-label="Spending pace forecast">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-white">Pace Forecast</h2>
+                    <span
+                      className={cn(
+                        "rounded-full px-2.5 py-0.5 text-[11px] font-bold",
+                        forecast.status === "on_track"
+                          ? "bg-[#C0EF00] text-[#161618]"
+                          : forecast.status === "watch"
+                            ? "bg-[var(--warning-soft)] text-[var(--warning-text)]"
+                            : "bg-[var(--danger-soft)] text-[var(--danger-text)]"
+                      )}
+                    >
+                      {forecast.status === "on_track"
+                        ? "On track"
+                        : forecast.status === "watch"
+                          ? "Watch reserve"
+                          : "Projected shortfall"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <p className="text-[11px] text-[var(--text-secondary)]">Avg Daily Burn</p>
+                      <p className="mt-0.5 text-base sm:text-lg metric-value text-white">
+                        {formatMoney(forecast.avgDailyBurn, activeBudget.currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[var(--text-secondary)]">Projected End Balance</p>
+                      <p
+                        className={cn(
+                          "mt-0.5 text-base sm:text-lg metric-value",
+                          forecast.projectedEndBalance >= 0 ? "text-[#4ADE80]" : "text-[var(--danger-text)]"
+                        )}
+                      >
+                        {formatMoney(forecast.projectedEndBalance, activeBudget.currency)}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="surface-card p-5 space-y-2.5" aria-label="Recurring obligations tracker">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-white">Recurring &amp; Subscriptions</h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("expenses")}
+                      className="text-xs font-semibold text-[var(--accent-text)] hover:underline min-h-[44px] px-2"
+                    >
+                      Manage
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <p className="text-[11px] text-[var(--text-secondary)]">Monthly Equivalent</p>
+                      <p className="mt-0.5 text-base sm:text-lg metric-value text-[#C2A3FF]">
+                        {formatMoney(monthlyRecurringMinor, activeBudget.currency)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-[var(--text-secondary)]">Active Plans</p>
+                      <p className="mt-0.5 text-base sm:text-lg metric-value text-white">
+                        {recurringExps.length} {recurringExps.length === 1 ? "item" : "items"}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Monthly Budget Snapshot */}

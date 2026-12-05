@@ -11,14 +11,16 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BarChart3, FileText } from "lucide-react";
+import { BarChart3, FileText, Sparkles } from "lucide-react";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
+import { deriveFinancialObservations } from "@/features/calculations/engine";
 import { formatMoney, fromMinorUnits, getMinorUnitFactor } from "@/lib/currency";
 import { formatShortDate, getTodayISO } from "@/lib/date";
 import { EmptyState, LoadingState } from "@/components/ui/States";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/Select";
 import { MonthlyReportModal } from "@/components/reports/MonthlyReportModal";
+import { MonthlyWrappedModal } from "@/components/insights/MonthlyWrappedModal";
 import { getCategoryVisual } from "@/lib/categoryIcons";
 import { cn } from "@/lib/utils";
 
@@ -42,12 +44,13 @@ function formatChartDateLabel(isoDate: string, currentYear: string): string {
 }
 
 export default function InsightsPage() {
-  const { isLoading, activeBudgets, budgets, expenses, transactions, calculationsById, settings } =
+  const { isLoading, activeBudgets, budgets, expenses, transactions, savingsGoals, calculationsById, settings } =
     useDailywiseData();
 
   const [selectedBudgetId, setSelectedBudgetId] = React.useState<string>("");
   const [period, setPeriod] = React.useState<InsightsPeriod>("all");
   const [reportModalOpen, setReportModalOpen] = React.useState(false);
+  const [wrappedOpen, setWrappedOpen] = React.useState(false);
 
   if (isLoading) {
     return (
@@ -213,6 +216,8 @@ export default function InsightsPage() {
         settings.preferences.showDecimals || (minorFactor > 1 && minor % minorFactor !== 0),
     });
 
+  const observations = deriveFinancialObservations(periodTx);
+
   const totalAccountFunds = Math.max(
     0,
     calc.initialBudget + calc.totalIncome + calc.transfersIn - calc.transfersOut
@@ -239,17 +244,23 @@ export default function InsightsPage() {
           />
         </div>
 
-        <Button variant="secondary" size="sm" onClick={() => setReportModalOpen(true)}>
-          <FileText className="h-4 w-4" aria-hidden="true" />
-          <span>Statements PDF</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" size="sm" onClick={() => setWrappedOpen(true)}>
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span>Monthly Wrapped</span>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setReportModalOpen(true)}>
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            <span>Statements PDF</span>
+          </Button>
+        </div>
       </div>
 
       {/* Period Filter Tabs */}
       <div
         role="tablist"
         aria-label="Filter insights by period"
-        className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--surface)] p-1"
+        className="grid grid-cols-2 sm:flex items-center gap-1.5 rounded-[20px] sm:rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5"
       >
         {(
           [
@@ -345,6 +356,41 @@ export default function InsightsPage() {
         </div>
       </section>
 
+      {/* Honest Data-Backed Financial Observations */}
+      {observations.expenseCount > 0 && (
+        <section
+          aria-label="Financial observations"
+          className="surface-card p-4 sm:p-5 grid grid-cols-2 lg:grid-cols-4 gap-4"
+        >
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">Savings Rate</p>
+            <p className="mt-1 text-lg sm:text-xl metric-value text-[#C0EF00] truncate">
+              {observations.savingsRatePct !== null ? `${observations.savingsRatePct}%` : "—"}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">Top Category</p>
+            <p className="mt-1 text-base sm:text-lg font-bold text-white truncate">
+              {observations.topCategory
+                ? `${observations.topCategory.name} (${observations.topCategory.sharePct}%)`
+                : "—"}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">Avg / Active Day</p>
+            <p className="mt-1 text-lg sm:text-xl metric-value text-white truncate">
+              {fmt(observations.avgSpendPerActiveDay)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--text-secondary)]">Highest Spend Day</p>
+            <p className="mt-1 text-base sm:text-lg font-bold text-[#C2A3FF] truncate">
+              {observations.busiestWeekday ?? "—"}
+            </p>
+          </div>
+        </section>
+      )}
+
       {/* Account Health & Capacity */}
       <section
         aria-label="Budget utilization and remaining capacity"
@@ -352,7 +398,7 @@ export default function InsightsPage() {
       >
         <div className="surface-card p-5">
           <p className="eyebrow-label">Account Utilization</p>
-          <p className="mt-1.5 text-2xl sm:text-[28px] metric-value whitespace-nowrap text-[var(--text-primary)]">
+          <p className="mt-1.5 text-xl md:text-2xl metric-value text-[var(--text-primary)] truncate">
             {calc.utilizationPercentage}%
           </p>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -362,7 +408,7 @@ export default function InsightsPage() {
 
         <div className="surface-card p-5">
           <p className="eyebrow-label">Safe Spending Capacity</p>
-          <p className="mt-1.5 text-2xl sm:text-[28px] metric-value whitespace-nowrap text-[var(--accent-text)]">
+          <p className="mt-1.5 text-xl md:text-2xl metric-value text-[var(--accent-text)] truncate">
             {fmt(calc.scenarios.high.spendableAmount)}
           </p>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -372,7 +418,7 @@ export default function InsightsPage() {
 
         <div className="surface-card p-5">
           <p className="eyebrow-label">Protected Reserve</p>
-          <p className="mt-1.5 text-2xl sm:text-[28px] metric-value whitespace-nowrap text-[var(--success-text)]">
+          <p className="mt-1.5 text-xl md:text-2xl metric-value text-[var(--success-text)] truncate">
             {fmt(calc.scenarios.high.reserveAmount)}
           </p>
           <p className="mt-1.5 text-xs text-[var(--text-secondary)] tabular-nums">
@@ -445,14 +491,19 @@ export default function InsightsPage() {
                 </ResponsiveContainer>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-4 gap-y-5 pt-2">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-x-4 gap-y-5 pt-2">
                 {categoryData.map((row) => {
                   const pct =
                     periodExpenses > 0 ? Math.round((row.minor / periodExpenses) * 100) : 0;
                   const visual = getCategoryVisual(row.category, false);
                   const Icon = visual.icon;
                   return (
-                    <div key={row.category} className="flex items-center gap-3 min-w-0">
+                    <Link
+                      key={row.category}
+                      href={`/activity?category=${encodeURIComponent(row.category)}&budgetId=${encodeURIComponent(budget.id)}`}
+                      className="flex items-center gap-3 min-w-0 rounded-[14px] p-1.5 -m-1.5 hover:bg-white/[0.04] transition-colors"
+                      title={`Filter ${row.category} transactions in Activity`}
+                    >
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#242428] text-white">
                         <Icon className="h-4.5 w-4.5" aria-hidden="true" />
                       </span>
@@ -464,7 +515,7 @@ export default function InsightsPage() {
                           {fmt(row.minor)}
                         </p>
                       </div>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
@@ -575,7 +626,7 @@ export default function InsightsPage() {
       )}
 
       {/* Estimated vs Actual Expenses */}
-      <section className="surface-card p-5 sm:p-6">
+      <section className="surface-card p-5 sm:p-6 min-w-0 overflow-hidden">
         <h2 className="section-title">Estimated vs Actual Expenses</h2>
 
         {estVsActual.length === 0 ? (
@@ -636,6 +687,18 @@ export default function InsightsPage() {
       <MonthlyReportModal
         open={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
+      />
+
+      <MonthlyWrappedModal
+        open={wrappedOpen}
+        onClose={() => setWrappedOpen(false)}
+        budget={budget}
+        transactions={transactions}
+        savingsGoals={savingsGoals}
+        fmtPref={{
+          numberFormat: settings.preferences.numberFormat,
+          showDecimals: settings.preferences.showDecimals,
+        }}
       />
     </div>
   );

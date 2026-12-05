@@ -332,6 +332,85 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      {/* Stage 6: Personalization & Shortcuts */}
+      <section className="surface-card p-5 sm:p-6 space-y-4">
+        <h2 className="section-title">Personalization</h2>
+
+        <div className="space-y-3">
+          <div>
+            <label
+              htmlFor="settings-display-name"
+              className="block text-sm font-medium text-[var(--text-primary)] mb-1.5"
+            >
+              Display Name (optional)
+            </label>
+            <input
+              id="settings-display-name"
+              type="text"
+              value={settings.preferences.displayName ?? ""}
+              onChange={async (e) => {
+                await updateSettings({
+                  preferences: { ...settings.preferences, displayName: e.target.value },
+                });
+              }}
+              placeholder="e.g., Alex"
+              className="w-full sm:max-w-xs min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            {(
+              [
+                {
+                  key: "showAccountSwitcherOnWallet",
+                  label: "Top Account Switcher",
+                  value: settings.preferences.showAccountSwitcherOnWallet !== false,
+                },
+                {
+                  key: "showCategoryGridOnWallet",
+                  label: "Wallet Category Grid",
+                  value: settings.preferences.showCategoryGridOnWallet !== false,
+                },
+                {
+                  key: "quickPresetsEnabled",
+                  label: "Quick Amount Presets",
+                  value: settings.preferences.quickPresetsEnabled !== false,
+                },
+              ] as const
+            ).map((pref) => (
+              <button
+                key={pref.key}
+                type="button"
+                role="switch"
+                aria-checked={pref.value}
+                onClick={async () => {
+                  await updateSettings({
+                    preferences: { ...settings.preferences, [pref.key]: !pref.value },
+                  });
+                  showToast(`${pref.label} ${!pref.value ? "enabled" : "hidden"}`);
+                }}
+                className={cn(
+                  "flex items-center justify-between gap-2 min-h-[48px] rounded-[16px] border px-3.5 text-xs font-semibold transition-all text-left",
+                  pref.value
+                    ? "bg-[#C0EF00]/14 border-[#C0EF00]/45 text-white"
+                    : "bg-[var(--surface-subtle)] border-[var(--border)] text-[var(--text-secondary)]"
+                )}
+              >
+                <span>{pref.label}</span>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
+                    pref.value ? "bg-[#C0EF00] text-[#161618]" : "bg-white/10 text-[var(--text-muted)]"
+                  )}
+                >
+                  {pref.value ? "ON" : "OFF"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Categories Management */}
       <section className="surface-card p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

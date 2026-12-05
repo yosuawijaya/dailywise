@@ -174,7 +174,7 @@ export function CustomSelect<T extends string = string>({
                       setOpen(false);
                     }}
                     className={cn(
-                      "w-full min-h-[44px] rounded-[11px] px-3 py-2 text-left text-sm flex items-center justify-between gap-2 transition-colors",
+                      "w-full min-h-[44px] rounded-[12px] px-3 py-2 text-left text-sm flex items-center justify-between gap-2 transition-colors",
                       isSelected
                         ? "bg-[var(--accent-soft)] text-[var(--accent-text)] font-semibold"
                         : isHighlighted

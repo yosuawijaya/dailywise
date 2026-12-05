@@ -437,3 +437,265 @@ export function calculateSavingsGoal(
     daysRemaining,
   };
 }
+
+export interface FinancialObservations {
+  savingsRatePct: number | null;
+  topCategory: { name: string; amount: number; sharePct: number } | null;
+  avgSpendPerActiveDay: number;
+  busiestWeekday: string | null;
+  expenseCount: number;
+}
+
+const WEEKDAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+/**
+ * Derive honest, deterministic observations from actual transactions (transfers excluded).
+ */
+export function deriveFinancialObservations(transactions: Transaction[]): FinancialObservations {
+  let income = 0;
+  let expenses = 0;
+  let expenseCount = 0;
+  const catTotals = new Map<string, number>();
+  const dayTotals = new Map<string, number>();
+  const weekdayTotals = new Map<number, number>();
+
+  for (const tx of transactions) {
+    const amt = Math.max(0, Math.round(tx.amount));
+    if (tx.type === "income") {
+      income += amt;
+    } else {
+      expenses += amt;
+      expenseCount += 1;
+      catTotals.set(tx.category, (catTotals.get(tx.category) ?? 0) + amt);
+      dayTotals.set(tx.date, (dayTotals.get(tx.date) ?? 0) + amt);
+      const parsed = Date.parse(`${tx.date}T00:00:00Z`);
+      if (Number.isFinite(parsed)) {
+        const dow = new Date(parsed).getUTCDay();
+        weekdayTotals.set(dow, (weekdayTotals.get(dow) ?? 0) + amt);
+      }
+    }
+  }
+
+  const savingsRatePct =
+    income > 0 ? Math.round(((income - expenses) / income) * 100) : null;
+
+  let topCategory: FinancialObservations["topCategory"] = null;
+  for (const [name, amount] of catTotals.entries()) {
+    if (!topCategory || amount > topCategory.amount) {
+      topCategory = {
+        name,
+        amount,
+        sharePct: expenses > 0 ? Math.round((amount / expenses) * 100) : 0,
+      };
+    }
+  }
+
+  const avgSpendPerActiveDay =
+    dayTotals.size > 0 ? Math.round(expenses / dayTotals.size) : 0;
+
+  let busiestWeekday: string | null = null;
+  let maxDowTotal = 0;
+  for (const [dow, total] of weekdayTotals.entries()) {
+    if (total > maxDowTotal) {
+      maxDowTotal = total;
+      busiestWeekday = WEEKDAY_NAMES[dow] ?? null;
+    }
+  }
+
+  return {
+    savingsRatePct,
+    topCategory,
+    avgSpendPerActiveDay,
+    busiestWeekday,
+    expenseCount,
+  };
+}
+
+const KEYWORD_CATEGORY_RULES: Array<{ pattern: RegExp; category: string; kind: "expense" | "income" }> = [
+  { pattern: /\b(coffee|cafe|starbucks|lunch|dinner|breakfast|burger|pizza|sushi|ramen|boba|tea|restaurant|food|eat|grocer|supermarket|mart)\b/i, category: "Food", kind: "expense" },
+  { pattern: /\b(uber|grab|taxi|bus|train|metro|subway|mrt|mtr|flight|fuel|gas|petrol|parking|toll|commute|transit)\b/i, category: "Transportation", kind: "expense" },
+  { pattern: /\b(rent|electric|water|internet|wifi|phone|mobile|netflix|spotify|icloud|youtube|bill|utility|insurance|subscription)\b/i, category: "Bills", kind: "expense" },
+  { pattern: /\b(amazon|uniqlo|zara|nike|shoes|clothes|shirt|mall|shop|store|gadget|apple)\b/i, category: "Shopping", kind: "expense" },
+  { pattern: /\b(doctor|clinic|pharmacy|medicine|dental|hospital|gym|fitness|health)\b/i, category: "Health", kind: "expense" },
+  { pattern: /\b(movie|cinema|concert|game|steam|bar|club|bowling|ticket|fun)\b/i, category: "Entertainment", kind: "expense" },
+  { pattern: /\b(tuition|course|book|udemy|school|university|exam|study)\b/i, category: "Education", kind: "expense" },
+  { pattern: /\b(salary|payroll|paycheck|wage|monthly pay)\b/i, category: "Salary", kind: "income" },
+  { pattern: /\b(freelance|client|invoice|project|contract|consulting)\b/i, category: "Freelance", kind: "income" },
+  { pattern: /\b(bonus|dividend|interest|cashback|refund|gift)\b/i, category: "Gift", kind: "income" },
+];
+
+/**
+ * Deterministic category suggestion using past user history first, then local keyword rules.
+ */
+export function suggestCategoryFromDescription(
+  description: string,
+  type: "expense" | "income" | "reserve_usage",
+  availableCategories: readonly string[],
+  history: Transaction[] = []
+): string | null {
+  const cleaned = description.trim().toLowerCase();
+  if (cleaned.length < 2) return null;
+
+  const isIncome = type === "income";
+  const lowerAvail = new Map(availableCategories.map((c) => [c.toLowerCase(), c]));
+
+  // 1. Check past user transactions with matching description
+  for (const tx of history) {
+    if ((tx.type === "income") !== isIncome) continue;
+    const prevDesc = tx.description.trim().toLowerCase();
+    if (prevDesc.length >= 3 && (prevDesc === cleaned || cleaned.includes(prevDesc) || prevDesc.includes(cleaned))) {
+      const matched = lowerAvail.get(tx.category.toLowerCase());
+      if (matched) return matched;
+    }
+  }
+
+  // 2. Fallback to deterministic keyword rules
+  const targetKind = isIncome ? "income" : "expense";
+  for (const rule of KEYWORD_CATEGORY_RULES) {
+    if (rule.kind !== targetKind) continue;
+    if (rule.pattern.test(cleaned)) {
+      const matched = lowerAvail.get(rule.category.toLowerCase());
+      if (matched) return matched;
+    }
+  }
+
+  return null;
+}
+
+export interface SpendingForecast {
+  avgDailyBurn: number;
+  projectedRemainingSpend: number;
+  projectedEndBalance: number;
+  status: "on_track" | "watch" | "shortfall";
+}
+
+/**
+ * Project end-of-period balance from actual daily spend rate across active spending days.
+ */
+export function calculateSpendingForecast(
+  calc: BudgetCalculation,
+  transactions: Transaction[]
+): SpendingForecast {
+  const expenseDates = new Set<string>();
+  let totalSpent = 0;
+  for (const tx of transactions) {
+    if (tx.budgetId !== calc.budgetId || tx.type === "income") continue;
+    expenseDates.add(tx.date);
+    totalSpent += Math.max(0, Math.round(tx.amount));
+  }
+
+  const avgDailyBurn =
+    expenseDates.size > 0 ? Math.round(totalSpent / expenseDates.size) : 0;
+  const projectedRemainingSpend = avgDailyBurn * Math.max(0, calc.remainingSpendingDays);
+  const projectedEndBalance = calc.currentBalance - projectedRemainingSpend;
+
+  const status: SpendingForecast["status"] =
+    projectedEndBalance < 0
+      ? "shortfall"
+      : projectedEndBalance < calc.scenarios.high.reserveAmount
+        ? "watch"
+        : "on_track";
+
+  return {
+    avgDailyBurn,
+    projectedRemainingSpend,
+    projectedEndBalance,
+    status,
+  };
+}
+
+export interface MonthlyRecap {
+  period: string;
+  currency: CurrencyCode;
+  budgetName: string;
+  totalIncome: number;
+  totalExpenses: number;
+  netSaved: number;
+  savingsRatePct: number | null;
+  topCategory: { name: string; amount: number; sharePct: number } | null;
+  biggestExpense: { description: string; category: string; amount: number; date: string } | null;
+  activeDaysCount: number;
+  transactionCount: number;
+  completedGoalsCount: number;
+}
+
+/**
+ * Build a Monthly Recap ("Financial Wrapped") strictly from actual user data for a YYYY-MM period.
+ */
+export function calculateMonthlyRecap(
+  period: string,
+  budget: Budget,
+  transactions: Transaction[],
+  savingsGoals: SavingsGoal[] = []
+): MonthlyRecap {
+  const monthTxs = transactions.filter(
+    (t) => t.budgetId === budget.id && t.date.startsWith(period)
+  );
+
+  let totalIncome = 0;
+  let totalExpenses = 0;
+  const catTotals = new Map<string, number>();
+  const activeDates = new Set<string>();
+  let biggestExpense: MonthlyRecap["biggestExpense"] = null;
+
+  for (const tx of monthTxs) {
+    const amt = Math.max(0, Math.round(tx.amount));
+    activeDates.add(tx.date);
+    if (tx.type === "income") {
+      totalIncome += amt;
+    } else {
+      totalExpenses += amt;
+      catTotals.set(tx.category, (catTotals.get(tx.category) ?? 0) + amt);
+      if (!biggestExpense || amt > biggestExpense.amount) {
+        biggestExpense = {
+          description: tx.description,
+          category: tx.category,
+          amount: amt,
+          date: tx.date,
+        };
+      }
+    }
+  }
+
+  let topCategory: MonthlyRecap["topCategory"] = null;
+  for (const [name, amount] of catTotals.entries()) {
+    if (!topCategory || amount > topCategory.amount) {
+      topCategory = {
+        name,
+        amount,
+        sharePct: totalExpenses > 0 ? Math.round((amount / totalExpenses) * 100) : 0,
+      };
+    }
+  }
+
+  const netSaved = totalIncome - totalExpenses;
+  const savingsRatePct =
+    totalIncome > 0 ? Math.round((netSaved / totalIncome) * 100) : null;
+
+  const completedGoalsCount = savingsGoals.filter(
+    (g) => g.currency === budget.currency && g.targetAmount > 0 && g.savedAmount >= g.targetAmount
+  ).length;
+
+  return {
+    period,
+    currency: budget.currency,
+    budgetName: budget.name,
+    totalIncome,
+    totalExpenses,
+    netSaved,
+    savingsRatePct,
+    topCategory,
+    biggestExpense,
+    activeDaysCount: activeDates.size,
+    transactionCount: monthTxs.length,
+    completedGoalsCount,
+  };
+}

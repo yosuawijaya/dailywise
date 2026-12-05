@@ -4,6 +4,7 @@ import type {
   CategoryLimit,
   Expense,
   MonthlyBudget,
+  SavingsGoal,
   Transaction,
   Transfer,
 } from "@/types/domain";
@@ -25,6 +26,7 @@ export function buildDemoDataset(): {
   transfers: Transfer[];
   monthlyBudgets: MonthlyBudget[];
   categoryLimits: CategoryLimit[];
+  savingsGoals: SavingsGoal[];
 } {
   const created = "2025-12-01T09:00:00.000Z";
   const updated = "2026-12-02T09:00:00.000Z";
@@ -446,6 +448,35 @@ export function buildDemoDataset(): {
     },
   ];
 
+  const savingsGoals: SavingsGoal[] = [
+    {
+      id: "demo-goal-emergency",
+      name: "Emergency Cushion",
+      currency: "USD",
+      targetAmount: 500000, // $5,000
+      savedAmount: 230000, // $2,300
+      targetDate: "2027-06-30",
+      linkedBudgetId: savingsVault.id,
+      status: "active",
+      notes: "3-month core living buffer",
+      createdAt: updated,
+      updatedAt: updated,
+    },
+    {
+      id: "demo-goal-laptop",
+      name: "New Laptop Upgrade",
+      currency: "USD",
+      targetAmount: 180000, // $1,800
+      savedAmount: 125000, // $1,250
+      targetDate: "2027-03-15",
+      linkedBudgetId: personalWallet.id,
+      status: "active",
+      notes: "Work & creative workstation",
+      createdAt: updated,
+      updatedAt: updated,
+    },
+  ];
+
   return {
     budgets: [personalWallet, savingsVault, travelWallet],
     expenses,
@@ -453,6 +484,7 @@ export function buildDemoDataset(): {
     transfers,
     monthlyBudgets,
     categoryLimits,
+    savingsGoals,
   };
 }
 
@@ -470,6 +502,7 @@ export async function loadDemoData(): Promise<void> {
       db.transfers,
       db.monthlyBudgets,
       db.categoryLimits,
+      db.savingsGoals,
     ],
     async () => {
       const existingRealActive = await db.budgets
@@ -487,6 +520,7 @@ export async function loadDemoData(): Promise<void> {
       await db.transfers.bulkPut(dataset.transfers);
       await db.monthlyBudgets.bulkPut(dataset.monthlyBudgets);
       await db.categoryLimits.bulkPut(dataset.categoryLimits);
+      await db.savingsGoals.bulkPut(dataset.savingsGoals);
     }
   );
 }
@@ -504,6 +538,7 @@ export async function clearDemoData(): Promise<void> {
       db.transfers,
       db.monthlyBudgets,
       db.categoryLimits,
+      db.savingsGoals,
     ],
     async () => {
       const demoBudgetIds = (await db.budgets.toArray())
@@ -527,12 +562,16 @@ export async function clearDemoData(): Promise<void> {
       const demoClIds = (await db.categoryLimits.toArray())
         .filter((cl) => isDemoId(cl.id))
         .map((cl) => cl.id);
+      const demoGoalIds = (await db.savingsGoals.toArray())
+        .filter((g) => isDemoId(g.id))
+        .map((g) => g.id);
 
       if (demoTxIds.length > 0) await db.transactions.bulkDelete(demoTxIds);
       if (demoExpenseIds.length > 0) await db.expenses.bulkDelete(demoExpenseIds);
       if (demoTransferIds.length > 0) await db.transfers.bulkDelete(demoTransferIds);
       if (demoMbIds.length > 0) await db.monthlyBudgets.bulkDelete(demoMbIds);
       if (demoClIds.length > 0) await db.categoryLimits.bulkDelete(demoClIds);
+      if (demoGoalIds.length > 0) await db.savingsGoals.bulkDelete(demoGoalIds);
       if (demoBudgetIds.length > 0) await db.budgets.bulkDelete(demoBudgetIds);
 
       const remainingActive = await db.budgets.where("status").equals("active").toArray();

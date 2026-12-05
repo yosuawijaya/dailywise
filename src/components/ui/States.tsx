@@ -14,7 +14,7 @@ export function LoadingState({ label = "Loading your local budgets..." }: Loadin
       aria-live="polite"
       className="surface-card flex flex-col items-center justify-center py-14 px-6 text-center"
     >
-      <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-text)] mb-3" aria-hidden="true" />
+      <Loader2 className="h-6 w-6 animate-spin text-[var(--lime)] mb-3" aria-hidden="true" />
       <p className="text-sm font-medium text-[var(--text-secondary)]">{label}</p>
     </div>
   );
@@ -31,11 +31,13 @@ export function EmptyState({ title, description, action, icon }: EmptyStateProps
   return (
     <div className="surface-card flex flex-col items-center justify-center py-12 px-6 text-center">
       {icon && (
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-[16px] bg-[var(--surface-subtle)] text-[var(--text-secondary)]">
+        <div className="mb-4 flex h-13 w-13 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-text)]">
           {icon}
         </div>
       )}
-      <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>
+      <h2 className="font-display text-lg font-bold tracking-tight text-[var(--text-primary)]">
+        {title}
+      </h2>
       <p className="mt-1.5 max-w-md text-sm text-[var(--text-secondary)]">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>

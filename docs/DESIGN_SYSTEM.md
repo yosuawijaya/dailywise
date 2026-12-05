@@ -1,35 +1,44 @@
-# Design System
+# Design System — Dailywise (Stage 1: Design System & Visual Identity)
 
-Source of truth: `src/app/globals.css` (tokens) + `src/components/ui/*` (primitives) + `src/components/wallet/WalletCard.tsx` (physical bank cards).
-**Theme Policy:** Permanent **Gen Z Dark-Only Lifestyle Fintech**. Deep charcoal canvas with expressive lavender, electric blue, fresh mint, and restrained electric lime accents. Light Mode and Theme Switchers do not exist.
+Source of truth: `src/app/globals.css` (tokens) + `src/components/ui/*` (`Button`, `Modal`, `Select`, `States`, `Badge`) + `src/components/navigation/AppShell.tsx` + `src/lib/cardThemes.ts` + `src/lib/categoryIcons.tsx`.
+**Theme Policy:** Permanent **Modern Gen Z Dark-Only Fintech**. Deep matte charcoal canvas (`#161618`), Bitter Lime (`#C0EF00`) primary actions, Lavender Indigo (`#935FF0`) brand surfaces, high-contrast soft white (`#FFFFFF`), and neutral `#BCBCBC` secondary text. Light Mode and Theme Switchers do not exist.
 
-## Tokens (`:root` in `globals.css`)
-| Token | Value | Use |
+## 1. Color Tokens (`:root` in `src/app/globals.css`)
+| Token | Value | Purpose |
 |---|---|---|
-| `--bg` | `#0C0D11` | Deep charcoal main canvas (`html`, `body`, `themeColor`) |
-| `--surface` | `#15171F` | Primary card & modal surfaces |
-| `--surface-subtle` | `#1D202B` | Inset rows, secondary fills, quiet containers |
-| `--surface-elevated` | `#252938` | Active segmented tabs, dropdown menus, chart tooltips |
-| `--text-primary` / `--text-secondary` / `--text-muted` | `#F5F6FA` / `#B4BBCB` / `#8A93A6` | WCAG AA readable text hierarchy |
-| `--border` / `--border-strong` | `#262A36` / `#383E4F` | Subtle dividers / interactive input & button borders |
-| `--accent` / `--accent-text` / `--accent-soft` | `#A78BFA` / `#C4B5FD` / `rgba(167,139,250,0.16)` | Soft Lavender primary accent & interactive focus |
-| `--blue` / `--blue-text` / `--blue-soft` | `#60A5FA` / `#93C5FD` / `rgba(96,165,250,0.15)` | Electric Blue charts & category bars |
-| `--lime` / `--lime-text` / `--lime-soft` | `#BEF264` / `#D9F99D` / `rgba(190,242,100,0.14)` | Restrained Electric Lime for safe-daily highlights |
-| `--success*` / `--warning*` / `--danger*` | Fresh Mint (`#34D399`) / Warm Apricot (`#FBBF24`) / Soft Coral (`#FB7185`) | Semantic statuses (always paired with text/icon) |
-| `--glass-bg` / `--glass-border` | `rgba(12,13,17,0.92)` / `rgba(255,255,255,0.08)` | Reserved strictly for top nav & mobile bottom nav |
+| `--bg` | `#161618` | Deep charcoal main canvas (`html`, `body`, `themeColor`, PWA manifest) |
+| `--surface` | `#1E1E22` | Primary cards, modal sheets, panels |
+| `--surface-subtle` | `#26262C` | Inset rows, secondary buttons, input backgrounds |
+| `--surface-elevated` | `#2F2F37` | Dropdown menus, chart tooltips, elevated highlights |
+| `--surface-white` | `#FFFFFF` | High-contrast hero highlight card (Safe to Spend Today) |
+| `--text-primary` / `--text-secondary` / `--text-muted` | `#FFFFFF` / `#BCBCBC` / `#8E8E96` | WCAG AA readable hierarchy on dark surfaces |
+| `--border` / `--border-strong` | `#2C2C34` / `#3E3E48` | Crisp hairline dividers / interactive control borders |
+| `--lime` / `--lime-text` / `--lime-soft` | `#C0EF00` / `#D6FF33` / `rgba(192,239,0,0.16)` | Bitter Lime primary CTAs, active pill tabs, `+` FAB, active card ring |
+| `--accent` / `--accent-text` / `--accent-soft` | `#935FF0` / `#C2A3FF` / `rgba(147,95,240,0.18)` | Lavender Indigo brand metrics, focus states, Expense series |
+| `--brand-violet-gradient` | `linear-gradient(145deg, #9F74FA 0%, #935FF0 55%, #7E48E4 100%)` | Signature 2×2 metric block & Planning hero surface |
+| `--brand-glass-shine` | Diagonal translucent highlight (`rgba(255,255,255,0.22)`) | Subtle diagonal sheen across Lavender Indigo hero blocks |
+| `--success*` / `--warning*` / `--danger*` | `#4ADE80` / `#FBBF24` / `#FB7185` | Semantic income, caution, and destructive states |
 
-## Visual Discipline & Page Titles
-- **No visual main page titles:** Top-level routes (`Wallet`, `Insights`, `Planning`, `Settings`, `Activity`, `Budgets`) keep an `sr-only` `<h1>` for screen readers with zero visible page titles in content or header. Visual hierarchy comes from cards, hero metrics, and section headings.
-- **Tasteful expressiveness:** No chaotic neon glow or heavy glassmorphism. Depth comes from charcoal-graphite surface steps (`#0C0D11` → `#15171F` → `#1D202B` → `#252938`), crisp `1px` borders, and semantic color accents.
-- **No startup flash:** `layout.tsx` sets `colorScheme: "dark"`, `themeColor: "#0C0D11"`, and `bg-[#0C0D11]` on `<html>` and `<body>`.
+## 2. Brand Logo & Iconography
+- **App Logo PNGs:** `public/icons/dailywise-logo.png` (`1024×1024` master), `public/icons/icon-512.png`, `public/icons/icon-192.png` — geometric `"D"` wallet-spine monogram in Lavender Indigo (`#935FF0`), crisp white spine fold, and Bitter Lime (`#C0EF00`) daily pulse dot on `#161618`.
+- **UI Icons:** `lucide-react` standardized at `16px`–`20px`; category visual mapping centralized in `src/lib/categoryIcons.tsx` (pastel-lavender/bitter-lime `44×44px` rounded-square tiles in lists, circular `#242428` badges in Category grids).
 
-## Expressive Physical Bank Cards (`WalletCard.tsx`, `cardThemes.ts`)
-- **Proportions:** ISO/IEC 7810 ID-1 bank card ratio (`aspect-[1.586/1]`), responsive across mobile (`328×207px` at 375px) and desktop (`540×340px`).
-- **Lifestyle Colorways:** 6 expressive finishes (`Midnight Lavender`, `Electric Indigo`, `Mint Noir`, `Cyber Slate`, `Warm Sand`, `Velvet Berry`) with brushed metallic sheen, `inset` top specular rim highlight, and lime daily-allowance pill.
-- **Details:** Metallic silver/gold EMV chip SVG, subtle contactless wave symbol, deterministic decorative masked suffix (`•••• •••• •••• 1234` — never real PAN/CVV/expiry), non-affiliated geometric dual-ring emblem, and slim utilization bar.
+## 3. Typography & Radius Scale
+- **Display & Metrics:** `Space Grotesk` (`--font-display`, weights `500/600/700`) via `.font-display` and `.metric-value` (`tabular-nums`, `"tnum" 1, "cv01" 1`).
+- **Body & UI:** `Plus Jakarta Sans` (`--font-plus-jakarta`, weights `400/500/600/700`).
+- **No Visual Main Page Titles:** Top-level routes retain an accessible `sr-only` `<h1>`; hierarchy is driven by hero cards, metrics, and `.section-title`.
+- **Radii:** `--radius-sm` (`12px`), `--radius-md` (`16px`), `--radius-lg` (`22px` cards), `--radius-xl` (`28px` modals), `--radius-pill` (`9999px` buttons, pills, tabs, badges).
 
-## Typography, Sizing & Primitives
-- **Font:** Plus Jakarta Sans (`400/500/600/700`); `.tabular-nums` mandatory on all financial figures.
-- **Tap Targets:** Minimum `44px` (`min-h-[44px]`) on all interactive controls; `input[type="date"]` and `input[type="month"]` enforce `color-scheme: dark` and `min-width: 0; max-width: 100%` for iOS Safari.
-- **Primitives:** `Button` (`primary` white-on-dark, `secondary`, `ghost`, `accent`, `danger`), `Modal` (`bg-black/72` backdrop, bottom-sheet on mobile, centered dialog on `sm+`), `CustomSelect`, `EmptyState` / `LoadingState` / `ErrorState`.
-- **Accessibility:** Visible `2px` `--accent-text` `:focus-visible` ring, skip-to-content link, `prefers-reduced-motion` support, and status text alongside color indicators.
+## 4. Shared UI Primitives (`src/components/ui/`)
+- **`Button`:** Pill-rounded (`rounded-full`, `min-h-[44px]`). `primary` = Bitter Lime (`#C0EF00` on `#161618` ink), `accent` = Lavender Indigo (`#935FF0`), `secondary` = charcoal bordered, `ghost`, `danger`.
+- **`Modal`:** `rounded-t-[28px] sm:rounded-[28px]` sheet on `--surface` (`#1E1E22`), `font-display` title, circular `44×44px` close button, focus trap, Escape restore, and mobile safe-area bottom padding.
+- **`CustomSelect`:** `min-h-[44px]`, keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`), Escape-isolated from parent modals.
+- **`States`:** `LoadingState` (Bitter Lime spinner), `EmptyState` (circular Lavender Indigo icon badge + `font-display` title), `ErrorState`.
+- **`Badge`:** Reusable semantic pill (`neutral`, `lime`, `violet`, `success`, `warning`, `danger`).
+
+## 5. Responsive & iPhone/iPad Discipline
+- **3-State Adaptive Navigation (`AppShell.tsx`):**
+  - **iPhone (`< 768px`):** Fixed bottom dock (`70px` + safe-area inset) with centered `48×48px` Bitter Lime `+` FAB.
+  - **iPad Portrait & Landscape (`768px–1279px`):** `92px` labeled Left Icon Rail (Dailywise PNG logo + icon & label for all 4 destinations).
+  - **Wide Desktop (`1280px+`):** `232px` Left Sidebar Rail with full labels and `+ Quick Add` pill.
+- **iOS/iPadOS Native Ergonomics:** `min-h-[44px]` touch targets everywhere, `16px` input font-size below `768px` (prevents iOS Safari auto-zoom), `-webkit-tap-highlight-color: transparent`, full safe-area insets (`top`, `bottom`, `left`, `right`), and `prefers-reduced-motion` support.

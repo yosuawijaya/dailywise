@@ -121,7 +121,7 @@ export function Modal({
               <div className="min-w-0">
                 <h2
                   id={titleId}
-                  className="text-lg sm:text-[19px] font-bold tracking-[-0.02em] text-[var(--text-primary)] truncate"
+                  className="font-display text-lg sm:text-[20px] font-bold tracking-[-0.02em] text-[var(--text-primary)] truncate"
                 >
                   {title}
                 </h2>
@@ -135,7 +135,7 @@ export function Modal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close dialog"
-                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] active:scale-95 transition-all"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>

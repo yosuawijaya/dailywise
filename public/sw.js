@@ -1,4 +1,4 @@
-const CACHE_NAME = "dailywise-shell-v5";
+const CACHE_NAME = "dailywise-shell-v7";
 const DYNAMIC_BUDGET_SHELL = "/budgets/offline-shell";
 const APP_SHELL_ROUTES = [
   "/",

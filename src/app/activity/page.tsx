@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Download,
   Filter,
@@ -13,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
-import { deleteTransaction } from "@/lib/db";
+import { deleteTransaction, restoreTransaction } from "@/lib/db";
 import { buildTransactionsCsv } from "@/lib/backup";
 import { formatMoney, getMinorUnitFactor } from "@/lib/currency";
 import { formatDisplayDate, getTodayISO } from "@/lib/date";
@@ -42,8 +43,12 @@ export default function ActivityPage() {
   } = useDailywiseData();
   const { showToast } = useToast();
 
-  const [budgetFilter, setBudgetFilter] = React.useState<string>("all");
-  const [categoryFilter, setCategoryFilter] = React.useState<string>("all");
+  const searchParams = useSearchParams();
+  const urlBudgetId = searchParams.get("budgetId") || "all";
+  const urlCategory = searchParams.get("category") || "all";
+
+  const [budgetFilter, setBudgetFilter] = React.useState<string>(urlBudgetId);
+  const [categoryFilter, setCategoryFilter] = React.useState<string>(urlCategory);
   const [typeFilter, setTypeFilter] = React.useState<string>("all");
   const [fromDate, setFromDate] = React.useState<string>("");
   const [toDate, setToDate] = React.useState<string>("");
@@ -125,8 +130,27 @@ export default function ActivityPage() {
 
   const handleDelete = async (tx: Transaction) => {
     await deleteTransaction(tx.id);
-    showToast("Transaction deleted");
+    showToast(`Deleted "${tx.description}"`, "success", {
+      label: "Undo",
+      onClick: async () => {
+        await restoreTransaction(tx);
+        showToast(`Restored "${tx.description}"`);
+      },
+    });
   };
+
+  // Per-currency filtered summary (never mixes currencies)
+  const filteredTotalsByCurrency = React.useMemo(() => {
+    const map = new Map<string, { income: number; expense: number }>();
+    for (const tx of filtered) {
+      const currency = budgetsById[tx.budgetId]?.currency ?? settings.defaultCurrency;
+      const cur = map.get(currency) ?? { income: 0, expense: 0 };
+      if (tx.type === "income") cur.income += tx.amount;
+      else cur.expense += tx.amount;
+      map.set(currency, cur);
+    }
+    return Array.from(map.entries());
+  }, [filtered, budgetsById, settings.defaultCurrency]);
 
   if (isLoading) {
     return (
@@ -140,25 +164,85 @@ export default function ActivityPage() {
   return (
     <div className="max-w-[1160px] mx-auto space-y-6">
       <h1 className="sr-only">Activity</h1>
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        {filtered.length > 0 && (
-          <Button variant="secondary" onClick={handleExportCsv}>
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          role="tablist"
+          aria-label="Quick filter by transaction type"
+          className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] p-1"
+        >
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "expense", label: "Expenses" },
+              { id: "income", label: "Income" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={typeFilter === tab.id}
+              onClick={() => setTypeFilter(tab.id)}
+              className={cn(
+                "min-h-[40px] rounded-full px-3.5 text-xs font-bold transition-all",
+                typeFilter === tab.id
+                  ? "bg-[#C0EF00] text-[#161618]"
+                  : "text-[var(--text-secondary)] hover:text-white"
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {filtered.length > 0 && (
+            <Button variant="secondary" onClick={handleExportCsv}>
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>Export CSV</span>
           </Button>
         )}
-        <Button
-          variant="primary"
-          disabled={budgets.length === 0}
-          onClick={() => {
-            setEditingTx(null);
-            setTxModalOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Transaction</span>
-        </Button>
+          <Button
+            variant="primary"
+            disabled={budgets.length === 0}
+            onClick={() => {
+              setEditingTx(null);
+              setTxModalOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Add Transaction</span>
+          </Button>
+        </div>
       </div>
+
+      {/* Per-currency filtered totals strip */}
+      {filteredTotalsByCurrency.length > 0 && (
+        <div className="flex flex-wrap gap-2.5" aria-label="Filtered totals by currency">
+          {filteredTotalsByCurrency.map(([cur, totals]) => (
+            <div
+              key={cur}
+              className="inline-flex flex-wrap items-center gap-3 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs tabular-nums"
+            >
+              <span className="font-bold text-white">{cur}</span>
+              <span className="text-[#4ADE80] font-semibold">
+                +
+                {formatMoney(totals.income, cur as import("@/types/domain").CurrencyCode, {
+                  numberFormat: settings.preferences.numberFormat,
+                  showDecimals: settings.preferences.showDecimals,
+                })}
+              </span>
+              <span className="text-[var(--text-secondary)] font-semibold">
+                -
+                {formatMoney(totals.expense, cur as import("@/types/domain").CurrencyCode, {
+                  numberFormat: settings.preferences.numberFormat,
+                  showDecimals: settings.preferences.showDecimals,
+                })}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Filters */}
       <section aria-label="Filter transactions" className="surface-card p-4 sm:p-5 space-y-3.5">

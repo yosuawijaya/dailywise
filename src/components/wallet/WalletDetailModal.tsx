@@ -343,31 +343,41 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
             )}
           </div>
 
-          {/* 3 Essential Lifetime Figures: Current Balance, Total Income (+), Total Expenses ($) */}
-          <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface-subtle)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--border)]">
-            <div className="px-4 py-3.5">
-              <p className="eyebrow-label">Current Balance</p>
-              <p className="mt-1 text-lg sm:text-xl metric-value text-[var(--text-primary)] truncate">
-                {fmt(calc.currentBalance)}
-              </p>
-            </div>
-            <div className="px-4 py-3.5">
-              <p className="eyebrow-label inline-flex items-center gap-1">
-                <Plus className="h-3.5 w-3.5 text-[var(--success-text)]" aria-hidden="true" />
-                <span>Total Income</span>
-              </p>
-              <p className="mt-1 text-lg sm:text-xl metric-value text-[var(--success-text)] truncate">
-                +{fmt(calc.totalIncome)}
-              </p>
-            </div>
-            <div className="px-4 py-3.5">
-              <p className="eyebrow-label inline-flex items-center gap-1">
-                <DollarSign className="h-3.5 w-3.5 text-[var(--text-secondary)]" aria-hidden="true" />
-                <span>Total Expenses</span>
-              </p>
-              <p className="mt-1 text-lg sm:text-xl metric-value text-[var(--text-primary)] truncate">
-                {fmt(calc.actualExpenses)}
-              </p>
+          {/* 3 Essential Lifetime Figures: Lavender Indigo Brand Highlight Strip */}
+          <div
+            className="relative overflow-hidden rounded-[20px] text-white shadow-[0_14px_30px_-14px_rgba(147,95,240,0.45)]"
+            style={{ background: "var(--brand-violet-gradient)" }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{ background: "var(--brand-glass-shine)" }}
+            />
+            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/25">
+              <div className="px-4 py-3.5">
+                <p className="text-[11px] font-medium text-white/80">Current Balance</p>
+                <p className="mt-1 text-lg sm:text-xl metric-value text-white truncate">
+                  {fmt(calc.currentBalance)}
+                </p>
+              </div>
+              <div className="px-4 py-3.5">
+                <p className="text-[11px] font-medium text-white/80 inline-flex items-center gap-1">
+                  <Plus className="h-3.5 w-3.5 text-[#C0EF00]" aria-hidden="true" />
+                  <span>Total Income</span>
+                </p>
+                <p className="mt-1 text-lg sm:text-xl metric-value text-[#C0EF00] truncate">
+                  +{fmt(calc.totalIncome)}
+                </p>
+              </div>
+              <div className="px-4 py-3.5">
+                <p className="text-[11px] font-medium text-white/80 inline-flex items-center gap-1">
+                  <DollarSign className="h-3.5 w-3.5 text-white/80" aria-hidden="true" />
+                  <span>Total Expenses</span>
+                </p>
+                <p className="mt-1 text-lg sm:text-xl metric-value text-white truncate">
+                  {fmt(calc.actualExpenses)}
+                </p>
+              </div>
             </div>
           </div>
 
@@ -399,7 +409,7 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                 <button
                   type="button"
                   onClick={() => setReportModalOpen(true)}
-                  className="inline-flex items-center gap-1 min-h-[44px] rounded-[9px] px-2.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-subtle)] transition-colors"
+                  className="inline-flex items-center gap-1 min-h-[44px] rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-3.5 text-xs font-semibold text-[var(--accent-text)] hover:bg-[var(--surface-elevated)] transition-colors"
                 >
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>PDF</span>
@@ -426,10 +436,10 @@ export function WalletDetailModal({ budgetId, onClose }: WalletDetailModalProps)
                     aria-selected={period === item.id}
                     onClick={() => setPeriod(item.id)}
                     className={cn(
-                      "min-h-[44px] rounded-[10px] px-3 text-xs font-semibold border transition-colors",
+                      "min-h-[44px] rounded-full px-3.5 text-xs font-bold border transition-all",
                       period === item.id
-                        ? "bg-[var(--text-primary)] text-[var(--surface)] border-transparent"
-                        : "bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]"
+                        ? "bg-[#C0EF00] text-[#161618] border-transparent"
+                        : "bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)] hover:text-white"
                     )}
                   >
                     {item.label}

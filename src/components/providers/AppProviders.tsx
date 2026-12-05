@@ -4,14 +4,20 @@ import * as React from "react";
 import { CheckCircle2, AlertCircle, X } from "lucide-react";
 import { ensureSettings } from "@/lib/db";
 
+interface ToastAction {
+  label: string;
+  onClick: () => void | Promise<void>;
+}
+
 interface ToastItem {
   id: string;
   message: string;
   tone: "success" | "error" | "info";
+  action?: ToastAction;
 }
 
 interface ToastContextValue {
-  showToast: (message: string, tone?: ToastItem["tone"]) => void;
+  showToast: (message: string, tone?: ToastItem["tone"], action?: ToastAction) => void;
 }
 
 const ToastContext = React.createContext<ToastContextValue>({
@@ -63,13 +69,19 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const showToast = React.useCallback((message: string, tone: ToastItem["tone"] = "success") => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3600);
-  }, []);
+  const showToast = React.useCallback(
+    (message: string, tone: ToastItem["tone"] = "success", action?: ToastAction) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-2), { id, message, tone, action }]);
+      window.setTimeout(
+        () => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        },
+        action ? 5500 : 3600
+      );
+    },
+    []
+  );
 
   const dismissToast = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -115,6 +127,19 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
               />
             )}
             <span className="flex-1 font-medium">{toast.message}</span>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toast.action?.onClick;
+                  dismissToast(toast.id);
+                  fn?.();
+                }}
+                className="min-h-[36px] shrink-0 rounded-full bg-[#C0EF00] px-3 text-xs font-bold text-[#161618] hover:bg-[#CCF524] transition-colors"
+              >
+                {toast.action.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}

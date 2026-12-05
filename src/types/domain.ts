@@ -280,6 +280,10 @@ export interface AppSettings {
     numberFormat: NumberFormatPreference;
     showDecimals: boolean;
     hideBalances?: boolean;
+    displayName?: string;
+    showAccountSwitcherOnWallet?: boolean;
+    showCategoryGridOnWallet?: boolean;
+    quickPresetsEnabled?: boolean;
   };
   updatedAt: string;
 }

@@ -21,6 +21,7 @@ import { updateSettings } from "@/lib/db";
 import { formatMoney } from "@/lib/currency";
 import { formatShortDate } from "@/lib/date";
 import { getCategoryVisual } from "@/lib/categoryIcons";
+import { resolveCardTheme } from "@/lib/cardThemes";
 import { useToast } from "@/components/providers/AppProviders";
 import { Button } from "@/components/ui/Button";
 import { LoadingState } from "@/components/ui/States";
@@ -319,7 +320,9 @@ export default function WalletHomePage() {
                   </span>
                   <div className="min-w-0">
                     <span className="block text-sm font-semibold text-white truncate">
-                      {selectedBudget.name}
+                      {settings.preferences.displayName?.trim()
+                        ? `${settings.preferences.displayName.trim()} · ${selectedBudget.name}`
+                        : selectedBudget.name}
                     </span>
                   </div>
                   <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] shrink-0">
@@ -355,13 +358,60 @@ export default function WalletHomePage() {
                 </div>
               </div>
 
+              {/* Quick Account Switcher Strip (one-tap switching across accounts when 2+ cards exist) */}
+              {activeBudgets.length >= 2 &&
+                settings.preferences.showAccountSwitcherOnWallet !== false && (
+                <div
+                  role="tablist"
+                  aria-label="Switch active account"
+                  className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0"
+                >
+                  {activeBudgets.map((b, idx) => {
+                    const active = b.id === selectedBudget.id;
+                    const theme = resolveCardTheme(b, idx);
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setSelectedBudgetId(b.id)}
+                        className={cn(
+                          "inline-flex items-center gap-2 min-h-[44px] shrink-0 rounded-full px-3.5 text-xs font-bold border transition-all whitespace-nowrap",
+                          active
+                            ? "bg-[#C0EF00] text-[#161618] border-transparent shadow-[0_6px_16px_-6px_rgba(192,239,0,0.45)]"
+                            : "bg-[#1E1E22] text-[var(--text-secondary)] border-[var(--border)] hover:text-white"
+                        )}
+                      >
+                        <span
+                          aria-hidden="true"
+                          style={{ backgroundColor: active ? "#161618" : theme.swatch }}
+                          className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/20"
+                        />
+                        <span>{b.name}</span>
+                        <span
+                          className={cn(
+                            "text-[10px] font-semibold",
+                            active ? "text-[#161618]/75" : "text-[var(--text-muted)]"
+                          )}
+                        >
+                          {b.currency}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* 1 & 2. Hero + Violet 2x2 Grid (full width so numbers never truncate on iPad Portrait) */}
+              <div className="space-y-4 sm:space-y-5">
               {/* 1. High-Contrast White Hero Card (Safe to Spend Today + Lime Pill CTA) */}
               <section
                 aria-label="Safe daily spending highlight"
-                className="relative overflow-hidden rounded-[22px] bg-white text-[#161618] p-5 sm:p-6 flex items-center justify-between gap-4 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.75)]"
+                className="relative overflow-hidden rounded-[22px] bg-white text-[#161618] p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.75)]"
               >
-                <div className="min-w-0 space-y-3">
-                  <div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#52525B]">Safe to Spend Today</p>
                     <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
                       <p className="text-2xl sm:text-[32px] metric-value text-[#161618]">
@@ -371,82 +421,82 @@ export default function WalletHomePage() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingTx(null);
-                        setQuickTxType("expense");
-                        setQuickTxOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-full bg-[#C0EF00] hover:bg-[#B8EE1B] active:scale-[0.98] px-4 text-xs sm:text-sm font-bold text-[#161618] transition-all"
-                    >
-                      <ArrowUpRight className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
-                      <span>Add Expense</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingTx(null);
-                        setQuickTxType("income");
-                        setQuickTxOpen(true);
-                      }}
-                      className="inline-flex items-center justify-center gap-1 min-h-[40px] rounded-full bg-[#161618]/8 hover:bg-[#161618]/14 px-3.5 text-xs font-semibold text-[#161618] transition-colors"
-                    >
-                      <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Income</span>
-                    </button>
-                    {activeBudgets.length >= 2 && (
-                      <button
-                        type="button"
-                        onClick={() => setTransferOpen(true)}
-                        className="inline-flex items-center justify-center gap-1 min-h-[40px] rounded-full bg-[#161618]/8 hover:bg-[#161618]/14 px-3.5 text-xs font-semibold text-[#161618] transition-colors"
-                      >
-                        <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Transfer</span>
-                      </button>
-                    )}
+                  {/* Clean Utilization Progress Ring */}
+                  <div className="shrink-0 flex flex-col items-center justify-center">
+                    <div className="relative h-[62px] w-[62px] sm:h-[72px] sm:w-[72px]">
+                      <svg className="h-full w-full -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="26"
+                          fill="none"
+                          stroke="#E4E4E7"
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="32"
+                          cy="32"
+                          r="26"
+                          fill="none"
+                          stroke="#935FF0"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={ringCircumference}
+                          strokeDashoffset={ringOffset}
+                        />
+                      </svg>
+                      <span className="absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-bold tabular-nums text-[#161618]">
+                        {utilizationPct}%
+                      </span>
+                    </div>
+                    <span className="mt-0.5 text-[10px] font-semibold text-[#71717A]">Used</span>
                   </div>
                 </div>
 
-                {/* Clean Utilization Progress Ring */}
-                <div className="shrink-0 flex flex-col items-center justify-center">
-                  <div className="relative h-[68px] w-[68px] sm:h-[76px] sm:w-[76px]">
-                    <svg className="h-full w-full -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
-                      <circle
-                        cx="32"
-                        cy="32"
-                        r="26"
-                        fill="none"
-                        stroke="#E4E4E7"
-                        strokeWidth="6"
-                      />
-                      <circle
-                        cx="32"
-                        cy="32"
-                        r="26"
-                        fill="none"
-                        stroke="#935FF0"
-                        strokeWidth="6"
-                        strokeLinecap="round"
-                        strokeDasharray={ringCircumference}
-                        strokeDashoffset={ringOffset}
-                      />
-                    </svg>
-                    <span className="absolute inset-0 flex items-center justify-center text-xs sm:text-sm font-bold tabular-nums text-[#161618]">
-                      {utilizationPct}%
-                    </span>
-                  </div>
-                  <span className="mt-1 text-[10px] font-semibold text-[#71717A]">Used</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTx(null);
+                      setQuickTxType("expense");
+                      setQuickTxOpen(true);
+                    }}
+                    className="inline-flex flex-1 sm:flex-none items-center justify-center gap-1.5 min-h-[44px] rounded-full bg-[#C0EF00] hover:bg-[#B8EE1B] active:scale-[0.98] px-4 text-xs sm:text-sm font-bold text-[#161618] transition-all whitespace-nowrap"
+                  >
+                    <ArrowUpRight className="h-4 w-4 stroke-[2.5] shrink-0" aria-hidden="true" />
+                    <span>Add Expense</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingTx(null);
+                      setQuickTxType("income");
+                      setQuickTxOpen(true);
+                    }}
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] rounded-full bg-[#161618]/8 hover:bg-[#161618]/14 active:scale-[0.98] px-3.5 text-xs sm:text-sm font-semibold text-[#161618] transition-colors whitespace-nowrap"
+                  >
+                    <ArrowDownLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Income</span>
+                  </button>
+                  {activeBudgets.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setTransferOpen(true)}
+                      className="inline-flex items-center justify-center gap-1 min-h-[44px] rounded-full bg-[#161618]/8 hover:bg-[#161618]/14 active:scale-[0.98] px-3.5 text-xs sm:text-sm font-semibold text-[#161618] transition-colors whitespace-nowrap"
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Transfer</span>
+                    </button>
+                  )}
                 </div>
               </section>
 
               {/* 2. Signature Vibrant Violet 2x2 Metric Grid with Diagonal Shine */}
               <section
                 aria-label="Account summary metrics"
-                className="relative overflow-hidden rounded-[22px] text-white shadow-[0_18px_36px_-16px_rgba(151,104,248,0.45)]"
+                className="relative overflow-hidden rounded-[22px] text-white shadow-[0_18px_36px_-16px_rgba(151,104,248,0.45)] flex flex-col justify-center"
                 style={{
-                  background: "linear-gradient(145deg, #9F74FA 0%, #9260F6 55%, #8450EE 100%)",
+                  background: "var(--brand-violet-gradient)",
                 }}
               >
                 {/* Diagonal translucent glass highlight matching the reference */}
@@ -454,14 +504,13 @@ export default function WalletHomePage() {
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0"
                   style={{
-                    background:
-                      "linear-gradient(125deg, transparent 16%, rgba(255,255,255,0.22) 16%, rgba(255,255,255,0.22) 30%, transparent 30%)",
+                    background: "var(--brand-glass-shine)",
                   }}
                 />
                 <div className="relative z-10 grid grid-cols-2 divide-x divide-y divide-white/35">
                   <div className="p-4 sm:p-5">
                     <p className="text-xs font-medium text-white/85">Income</p>
-                    <p className="mt-1.5 text-xl sm:text-[26px] metric-value text-white truncate">
+                    <p className="mt-1.5 text-lg sm:text-[24px] metric-value text-white truncate">
                       {hideBalances
                         ? `${selectedBudget.currency} ••••`
                         : formatMoney(selectedCalc.totalIncome, selectedBudget.currency, fmtPref)}
@@ -470,14 +519,14 @@ export default function WalletHomePage() {
 
                   <div className="p-4 sm:p-5">
                     <p className="text-xs font-medium text-white/85">Net Balance</p>
-                    <p className="mt-1.5 text-xl sm:text-[26px] metric-value text-white truncate">
+                    <p className="mt-1.5 text-lg sm:text-[24px] metric-value text-white truncate">
                       {fmtAmount(selectedCalc.currentBalance, selectedBudget.currency)}
                     </p>
                   </div>
 
                   <div className="p-4 sm:p-5">
                     <p className="text-xs font-medium text-white/85">Expense</p>
-                    <p className="mt-1.5 text-xl sm:text-[26px] metric-value text-white truncate">
+                    <p className="mt-1.5 text-lg sm:text-[24px] metric-value text-white truncate">
                       {hideBalances
                         ? `${selectedBudget.currency} ••••`
                         : formatMoney(selectedCalc.actualExpenses, selectedBudget.currency, fmtPref)}
@@ -486,12 +535,13 @@ export default function WalletHomePage() {
 
                   <div className="p-4 sm:p-5">
                     <p className="text-xs font-medium text-white/85">Reserve</p>
-                    <p className="mt-1.5 text-xl sm:text-[26px] metric-value text-white truncate">
+                    <p className="mt-1.5 text-lg sm:text-[24px] metric-value text-white truncate">
                       {fmtAmount(selectedCalc.scenarios.high.reserveAmount, selectedBudget.currency)}
                     </p>
                   </div>
                 </div>
               </section>
+              </div>
 
               {/* 3. Account Cards — Unobstructed Grid / Horizontal Carousel */}
               <section aria-label="Accounts" className="space-y-3.5 pt-1">
@@ -506,14 +556,14 @@ export default function WalletHomePage() {
                     type="button"
                     onClick={() => setNewBudgetOpen(true)}
                     aria-label="Add wallet card"
-                    className="inline-flex items-center gap-1 min-h-[38px] rounded-full border border-white/25 px-3.5 text-xs font-semibold text-white hover:bg-white/10 transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full border border-white/25 px-4 text-xs font-semibold text-white hover:bg-white/10 active:scale-[0.98] transition-all"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Add Card</span>
                   </button>
                 </div>
 
-                <div className="no-scrollbar flex sm:grid sm:grid-cols-2 gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
+                <div className="no-scrollbar flex items-start sm:grid sm:grid-cols-2 lg:flex lg:items-start xl:grid xl:grid-cols-2 gap-4 overflow-x-auto sm:overflow-visible lg:overflow-x-auto xl:overflow-visible snap-x snap-mandatory py-2.5 -mx-4 px-4 sm:mx-0 sm:px-0 sm:py-0 lg:py-2.5 xl:py-0">
                   {activeBudgets.map((budget, idx) => {
                     const calc = calculationsById[budget.id];
                     if (!calc) return null;
@@ -538,9 +588,10 @@ export default function WalletHomePage() {
                             : `Select ${budget.name} account`
                         }
                         className={cn(
-                          "relative w-[84%] sm:w-full shrink-0 snap-center rounded-[20px] text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C0EF00]",
+                          "relative block p-0 leading-none shrink-0 snap-center rounded-[18px] sm:rounded-[20px] text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C0EF00]",
+                          activeBudgets.length === 1 ? "w-full" : "w-[85%] sm:w-full lg:w-[78%] xl:w-full",
                           isSelected
-                            ? "ring-2 ring-[#C0EF00] ring-offset-2 ring-offset-[#161618]"
+                            ? "ring-[2.5px] ring-[#C0EF00] ring-offset-[3px] ring-offset-[#161618]"
                             : "opacity-80 hover:opacity-100"
                         )}
                       >
@@ -556,6 +607,34 @@ export default function WalletHomePage() {
                     );
                   })}
                 </div>
+
+                {/* Carousel Indicator Dots (mobile & iPad landscape) */}
+                {activeBudgets.length >= 2 && (
+                  <div
+                    className="flex sm:hidden lg:flex xl:hidden items-center justify-center gap-1.5 pt-1"
+                    aria-label="Account card indicators"
+                  >
+                    {activeBudgets.map((b) => {
+                      const active = b.id === selectedBudget.id;
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => setSelectedBudgetId(b.id)}
+                          aria-label={`Select ${b.name}`}
+                          className="inline-flex min-h-[44px] min-w-[24px] items-center justify-center px-1"
+                        >
+                          <span
+                            className={cn(
+                              "h-2 rounded-full transition-all duration-200",
+                              active ? "w-6 bg-[#C0EF00]" : "w-2 bg-white/25 hover:bg-white/45"
+                            )}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </section>
             </div>
 
@@ -571,7 +650,7 @@ export default function WalletHomePage() {
                     <button
                       type="button"
                       onClick={cycleRecentSort}
-                      className="inline-flex items-center gap-1.5 min-h-[36px] rounded-full border border-white/30 px-3.5 text-xs font-medium text-white hover:bg-white/10 transition-colors"
+                      className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full border border-white/30 px-3.5 text-xs font-medium text-white hover:bg-white/10 active:scale-[0.98] transition-all"
                       aria-label="Toggle transaction sort order"
                     >
                       <span>{sortLabel}</span>
@@ -579,7 +658,7 @@ export default function WalletHomePage() {
                     </button>
                     <Link
                       href="/activity"
-                      className="text-xs font-semibold text-[#C4A7FF] hover:underline px-1 py-1"
+                      className="inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-[#C4A7FF] hover:underline whitespace-nowrap shrink-0"
                     >
                       See all
                     </Link>
@@ -663,7 +742,8 @@ export default function WalletHomePage() {
               </section>
 
               {/* 5. Category 2x2 Grid (Matching reference right screen bottom) */}
-              {topCategories.length > 0 && (
+              {topCategories.length > 0 &&
+                settings.preferences.showCategoryGridOnWallet !== false && (
                 <section
                   aria-label="Top spending categories"
                   className="pt-2 border-t border-[var(--border)] space-y-4"
@@ -672,7 +752,7 @@ export default function WalletHomePage() {
                     <h2 className="font-display text-base font-bold text-white">Category</h2>
                     <Link
                       href="/insights"
-                      className="text-xs font-semibold text-[#C4A7FF] hover:underline px-1 py-1"
+                      className="inline-flex items-center min-h-[44px] px-2 text-xs font-semibold text-[#C4A7FF] hover:underline"
                     >
                       Insights
                     </Link>
