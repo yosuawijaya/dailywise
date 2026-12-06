@@ -358,14 +358,9 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             {(
               [
-                {
-                  key: "showAccountSwitcherOnWallet",
-                  label: "Top Account Switcher",
-                  value: settings.preferences.showAccountSwitcherOnWallet !== false,
-                },
                 {
                   key: "showCategoryGridOnWallet",
                   label: "Wallet Category Grid",

@@ -207,10 +207,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <Icon
-                  className={cn("h-[20px] w-[20px]", active ? "text-white" : "text-[var(--text-muted)]")}
+                  className={cn("h-[20px] w-[20px]", active ? "text-[#C0EF00]" : "text-[var(--text-muted)]")}
                   aria-hidden="true"
                 />
                 <span className="truncate">{item.label}</span>
+                {active && (
+                  <span className="h-1 w-4 rounded-full bg-[#C0EF00]" aria-hidden="true" />
+                )}
               </Link>
             );
           })}
@@ -240,10 +243,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               >
                 <Icon
-                  className={cn("h-[20px] w-[20px]", active ? "text-white" : "text-[var(--text-muted)]")}
+                  className={cn("h-[20px] w-[20px]", active ? "text-[#C0EF00]" : "text-[var(--text-muted)]")}
                   aria-hidden="true"
                 />
                 <span className="truncate">{item.label}</span>
+                {active && (
+                  <span className="h-1 w-4 rounded-full bg-[#C0EF00]" aria-hidden="true" />
+                )}
               </Link>
             );
           })}

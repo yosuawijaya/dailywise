@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  CalendarDays,
   Download,
   Filter,
   Pencil,
@@ -27,6 +28,7 @@ import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/Select";
 import { EmptyState, LoadingState } from "@/components/ui/States";
 import { TransactionFormModal } from "@/components/transactions/TransactionFormModal";
+import { SpendingCalendar } from "@/components/activity/SpendingCalendar";
 import { useToast } from "@/components/providers/AppProviders";
 import { getCategoryVisual } from "@/lib/categoryIcons";
 import { cn } from "@/lib/utils";
@@ -59,6 +61,8 @@ export default function ActivityPage() {
 
   const [txModalOpen, setTxModalOpen] = React.useState(false);
   const [editingTx, setEditingTx] = React.useState<Transaction | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = React.useState(false);
+  const [calendarOpen, setCalendarOpen] = React.useState(false);
 
   const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -164,11 +168,11 @@ export default function ActivityPage() {
   return (
     <div className="max-w-[1160px] mx-auto space-y-6">
       <h1 className="sr-only">Activity</h1>
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label="Quick filter by transaction type"
-          className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] p-1"
+          className="grid grid-cols-3 sm:inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] p-1 w-full sm:w-auto"
         >
           {(
             [
@@ -195,16 +199,26 @@ export default function ActivityPage() {
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {filtered.length > 0 && (
-            <Button variant="secondary" onClick={handleExportCsv}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            <span>Export CSV</span>
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+          <Button
+            variant={calendarOpen ? "accent" : "secondary"}
+            onClick={() => setCalendarOpen((v) => !v)}
+            className="w-full sm:w-auto"
+            aria-pressed={calendarOpen}
+          >
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            <span>Calendar</span>
           </Button>
-        )}
+          {filtered.length > 0 && (
+            <Button variant="secondary" onClick={handleExportCsv} className="w-full sm:w-auto">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>Export CSV</span>
+            </Button>
+          )}
           <Button
             variant="primary"
             disabled={budgets.length === 0}
+            className="w-full sm:w-auto col-span-2 sm:col-span-1"
             onClick={() => {
               setEditingTx(null);
               setTxModalOpen(true);
@@ -215,6 +229,23 @@ export default function ActivityPage() {
           </Button>
         </div>
       </div>
+
+      {/* Spending Calendar (interactive date filter) */}
+      {calendarOpen && (
+        <SpendingCalendar
+          transactions={transactions}
+          selectedDate={fromDate && fromDate === toDate ? fromDate : null}
+          onSelectDate={(iso) => {
+            if (!iso) {
+              setFromDate("");
+              setToDate("");
+            } else {
+              setFromDate(iso);
+              setToDate(iso);
+            }
+          }}
+        />
+      )}
 
       {/* Per-currency filtered totals strip */}
       {filteredTotalsByCurrency.length > 0 && (
@@ -244,24 +275,39 @@ export default function ActivityPage() {
         </div>
       )}
 
-      {/* Filters */}
+      {/* Filters (compact collapsible on mobile so transactions appear above the fold) */}
       <section aria-label="Filter transactions" className="surface-card p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((v) => !v)}
+            aria-expanded={mobileFiltersOpen}
+            className="inline-flex sm:pointer-events-none items-center gap-2 min-h-[44px] sm:min-h-0 text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]"
+          >
             <Filter className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Filters</span>
-          </div>
+            {hasFilters && (
+              <span className="rounded-full bg-[#C0EF00] px-2 py-0.5 text-[10px] font-bold text-[#161618] normal-case">
+                Active
+              </span>
+            )}
+            <span className="sm:hidden text-[11px] font-semibold normal-case text-[var(--accent-text)]">
+              {mobileFiltersOpen ? "Hide" : "Show"}
+            </span>
+          </button>
           {hasFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline"
+              className="inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-2 text-xs font-semibold text-[var(--accent-text)] hover:underline"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear filters</span>
             </button>
           )}
         </div>
+
+        <div className={cn("space-y-3.5", !mobileFiltersOpen && "hidden sm:block")}>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
@@ -370,6 +416,7 @@ export default function ActivityPage() {
               className="w-full min-w-0 h-11 min-h-[44px] rounded-[14px] border border-[var(--border-strong)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)]"
             />
           </div>
+        </div>
         </div>
       </section>
 

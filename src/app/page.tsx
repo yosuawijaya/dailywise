@@ -8,20 +8,18 @@ import {
   ArrowLeftRight,
   ArrowUpDown,
   ArrowUpRight,
-  ChevronRight,
   Eye,
   EyeOff,
   Plus,
   RotateCcw,
-  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { useDailywiseData } from "@/hooks/useDailywiseData";
 import { updateSettings } from "@/lib/db";
 import { formatMoney } from "@/lib/currency";
-import { formatShortDate } from "@/lib/date";
+import { formatShortDate, getTodayISO } from "@/lib/date";
+import { getRemainingOccurrences } from "@/features/calculations/engine";
 import { getCategoryVisual } from "@/lib/categoryIcons";
-import { resolveCardTheme } from "@/lib/cardThemes";
 import { useToast } from "@/components/providers/AppProviders";
 import { Button } from "@/components/ui/Button";
 import { LoadingState } from "@/components/ui/States";
@@ -53,6 +51,7 @@ export default function WalletHomePage() {
     isLoading,
     budgets,
     activeBudgets,
+    expenses,
     transactions,
     settings,
     calculationsById,
@@ -67,6 +66,16 @@ export default function WalletHomePage() {
   const [transferOpen, setTransferOpen] = React.useState(false);
   const [demoBusy, setDemoBusy] = React.useState(false);
   const [recentSort, setRecentSort] = React.useState<RecentSort>("latest");
+  const cardRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const selectAccountCard = (id: string) => {
+    setSelectedBudgetId(id);
+    cardRefs.current[id]?.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  };
 
   // Support `/?demo=1` and `/?add=expense` query triggers
   React.useEffect(() => {
@@ -187,6 +196,17 @@ export default function WalletHomePage() {
     ? transactions.filter((t) => t.budgetId === selectedBudget.id)
     : [];
 
+  const todayISO = getTodayISO();
+  const spentToday = accountTransactions
+    .filter((t) => t.type !== "income" && t.date === todayISO)
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const nextUpcomingExpense = selectedBudget
+    ? expenses
+        .filter((e) => e.budgetId === selectedBudget.id && getRemainingOccurrences(e) > 0 && e.nextDueDate)
+        .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate))[0] ?? null
+    : null;
+
   const recentTransactions = [...accountTransactions]
     .sort((a, b) => {
       if (recentSort === "high_to_low") return b.amount - a.amount;
@@ -305,120 +325,52 @@ export default function WalletHomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* LEFT / PRIMARY COLUMN: White Safe-Daily Hero + Glossy Violet 2x2 Grid + Quick Actions + Cards */}
             <div className="lg:col-span-7 space-y-5 min-w-0">
-              {/* Top Utility Row: Active Account Pill + Privacy Toggle + Details */}
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOpenedWalletId(selectedBudget.id)}
-                  className="inline-flex items-center gap-2.5 min-h-[44px] rounded-full bg-[#1C1C20] hover:bg-[#242429] border border-[var(--border)] px-3.5 py-1.5 text-left transition-colors min-w-0"
-                >
-                  <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#935FF0] text-xs font-bold text-white"
-                    aria-hidden="true"
-                  >
-                    {selectedBudget.name.slice(0, 1).toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block text-sm font-semibold text-white truncate">
-                      {settings.preferences.displayName?.trim()
-                        ? `${settings.preferences.displayName.trim()} · ${selectedBudget.name}`
-                        : selectedBudget.name}
-                    </span>
-                  </div>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] shrink-0">
-                    {selectedBudget.currency}
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-[var(--text-muted)] shrink-0" aria-hidden="true" />
-                </button>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={toggleHideBalances}
-                    aria-label={hideBalances ? "Show balances" : "Hide balances"}
-                    aria-pressed={hideBalances}
-                    title={hideBalances ? "Show balances" : "Hide balances"}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border)] bg-[#1C1C20] text-[var(--text-secondary)] hover:text-white transition-colors"
-                  >
-                    {hideBalances ? (
-                      <EyeOff className="h-4.5 w-4.5" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4.5 w-4.5" aria-hidden="true" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOpenedWalletId(selectedBudget.id)}
-                    aria-label="Open account details"
-                    className="inline-flex items-center justify-center gap-1.5 h-11 rounded-full border border-[var(--border)] bg-[#1C1C20] px-3.5 text-xs font-semibold text-white hover:bg-[#242429] transition-colors"
-                  >
-                    <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden sm:inline">Details</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Quick Account Switcher Strip (one-tap switching across accounts when 2+ cards exist) */}
-              {activeBudgets.length >= 2 &&
-                settings.preferences.showAccountSwitcherOnWallet !== false && (
-                <div
-                  role="tablist"
-                  aria-label="Switch active account"
-                  className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 -mx-4 px-4 sm:mx-0 sm:px-0"
-                >
-                  {activeBudgets.map((b, idx) => {
-                    const active = b.id === selectedBudget.id;
-                    const theme = resolveCardTheme(b, idx);
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setSelectedBudgetId(b.id)}
-                        className={cn(
-                          "inline-flex items-center gap-2 min-h-[44px] shrink-0 rounded-full px-3.5 text-xs font-bold border transition-all whitespace-nowrap",
-                          active
-                            ? "bg-[#C0EF00] text-[#161618] border-transparent shadow-[0_6px_16px_-6px_rgba(192,239,0,0.45)]"
-                            : "bg-[#1E1E22] text-[var(--text-secondary)] border-[var(--border)] hover:text-white"
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          style={{ backgroundColor: active ? "#161618" : theme.swatch }}
-                          className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/20"
-                        />
-                        <span>{b.name}</span>
-                        <span
-                          className={cn(
-                            "text-[10px] font-semibold",
-                            active ? "text-[#161618]/75" : "text-[var(--text-muted)]"
-                          )}
-                        >
-                          {b.currency}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* 1 & 2. Hero + Violet 2x2 Grid (full width so numbers never truncate on iPad Portrait) */}
+              {/* 1 & 2. Hero + Violet 2x2 Grid (clean top with zero header clutter) */}
               <div className="space-y-4 sm:space-y-5">
-              {/* 1. High-Contrast White Hero Card (Safe to Spend Today + Lime Pill CTA) */}
+              {/* 1. High-Contrast White Hero Card (Safe to Spend Today + Relocated Eye Toggle + Daily Snapshot + Quick Actions) */}
               <section
                 aria-label="Safe daily spending highlight"
-                className="relative overflow-hidden rounded-[22px] bg-white text-[#161618] p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.75)]"
+                className="relative overflow-hidden rounded-[24px] bg-white text-[#161618] p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-[0_14px_34px_-16px_rgba(0,0,0,0.75)]"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#52525B]">Safe to Spend Today</p>
-                    <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
-                      <p className="text-2xl sm:text-[32px] metric-value text-[#161618]">
+                    <p className="text-xs font-semibold text-[#52525B] truncate">
+                      Safe to Spend Today · {selectedBudget.name}
+                    </p>
+                    <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                      <p className="text-[30px] sm:text-[34px] metric-value text-[#161618]">
                         {fmtAmount(selectedCalc.safeDailyBudget, selectedBudget.currency, false)}
                       </p>
                       <span className="text-xs font-semibold text-[#71717A]">/ day</span>
+                      <button
+                        type="button"
+                        onClick={toggleHideBalances}
+                        aria-label={hideBalances ? "Show balances" : "Hide balances"}
+                        aria-pressed={hideBalances}
+                        title={hideBalances ? "Show balances" : "Hide balances"}
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#52525B] hover:bg-[#161618]/8 hover:text-[#161618] active:scale-95 transition-all"
+                      >
+                        {hideBalances ? (
+                          <EyeOff className="h-[19px] w-[19px]" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-[19px] w-[19px]" aria-hidden="true" />
+                        )}
+                      </button>
                     </div>
+                    <p className="mt-1 text-xs font-medium text-[#52525B] tabular-nums truncate">
+                      <span>
+                        Spent today:{" "}
+                        <strong className="text-[#161618]">
+                          {fmtAmount(spentToday, selectedBudget.currency)}
+                        </strong>
+                      </span>
+                      {nextUpcomingExpense && (
+                        <span>
+                          {" · "}Next due: {nextUpcomingExpense.name} (
+                          {formatShortDate(nextUpcomingExpense.nextDueDate)})
+                        </span>
+                      )}
+                    </p>
                   </div>
 
                   {/* Clean Utilization Progress Ring */}
@@ -571,6 +523,9 @@ export default function WalletHomePage() {
                     return (
                       <motion.button
                         key={budget.id}
+                        ref={(el) => {
+                          cardRefs.current[budget.id] = el;
+                        }}
                         type="button"
                         whileHover={{ y: -2 }}
                         whileTap={{ scale: 0.99 }}
@@ -578,7 +533,7 @@ export default function WalletHomePage() {
                           if (isSelected) {
                             setOpenedWalletId(budget.id);
                           } else {
-                            setSelectedBudgetId(budget.id);
+                            selectAccountCard(budget.id);
                           }
                         }}
                         aria-pressed={isSelected}
@@ -620,7 +575,7 @@ export default function WalletHomePage() {
                         <button
                           key={b.id}
                           type="button"
-                          onClick={() => setSelectedBudgetId(b.id)}
+                          onClick={() => selectAccountCard(b.id)}
                           aria-label={`Select ${b.name}`}
                           className="inline-flex min-h-[44px] min-w-[24px] items-center justify-center px-1"
                         >

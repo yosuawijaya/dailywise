@@ -244,12 +244,12 @@ export default function InsightsPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" size="sm" onClick={() => setWrappedOpen(true)}>
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+          <Button variant="primary" size="sm" onClick={() => setWrappedOpen(true)} className="w-full sm:w-auto">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>Monthly Wrapped</span>
+            <span>Wrapped</span>
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => setReportModalOpen(true)}>
+          <Button variant="secondary" size="sm" onClick={() => setReportModalOpen(true)} className="w-full sm:w-auto">
             <FileText className="h-4 w-4" aria-hidden="true" />
             <span>Statements PDF</span>
           </Button>

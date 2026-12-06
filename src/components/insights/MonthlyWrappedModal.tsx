@@ -54,6 +54,7 @@ export function MonthlyWrappedModal({
 
   const [selectedMonth, setSelectedMonth] = React.useState(availableMonths[0] ?? "");
   const [slide, setSlide] = React.useState(0);
+  const [includeAccountName, setIncludeAccountName] = React.useState(false);
 
   const effectiveMonth = availableMonths.includes(selectedMonth)
     ? selectedMonth
@@ -95,7 +96,7 @@ export function MonthlyWrappedModal({
 
     ctx.fillStyle = "#FFFFFF";
     ctx.font = "700 52px sans-serif";
-    ctx.fillText(budget.name, 112, 214);
+    ctx.fillText(includeAccountName ? budget.name : "Monthly Recap", 112, 214);
 
     // Net Saved hero figure
     ctx.fillStyle = "rgba(255,255,255,0.8)";
@@ -323,7 +324,18 @@ export function MonthlyWrappedModal({
                 ? `${recap.completedGoalsCount} savings ${recap.completedGoalsCount === 1 ? "goal" : "goals"} completed in ${budget.currency}.`
                 : `Download a clean dark-mode PNG recap card built strictly from your local data.`}
             </p>
-            <div className="pt-2">
+            <div className="pt-1 flex items-center justify-center">
+              <label className="inline-flex items-center gap-2 min-h-[44px] text-xs font-medium text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={includeAccountName}
+                  onChange={(e) => setIncludeAccountName(e.target.checked)}
+                  className="h-4 w-4 rounded border-[var(--border-strong)] accent-[#C0EF00]"
+                />
+                <span>Include account name on shared image</span>
+              </label>
+            </div>
+            <div className="pt-1">
               <Button variant="primary" onClick={handleDownloadPng} className="w-full">
                 <Download className="h-4 w-4" aria-hidden="true" />
                 <span>Download Recap PNG</span>

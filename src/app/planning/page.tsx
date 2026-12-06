@@ -1200,12 +1200,24 @@ export default function PlanningPage() {
                           <span className="rounded-full bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                             {goal.currency}
                           </span>
-                          {row.isCompleted && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success-text)]">
+                          {row.isCompleted ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#C0EF00] px-2.5 py-0.5 text-[11px] font-bold text-[#161618]">
                               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                              Reached
+                              Goal reached
                             </span>
-                          )}
+                          ) : row.progressPercentage >= 75 ? (
+                            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
+                              Almost there
+                            </span>
+                          ) : row.progressPercentage >= 50 ? (
+                            <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-text)]">
+                              Halfway there
+                            </span>
+                          ) : row.progressPercentage >= 25 ? (
+                            <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                              Quarter way
+                            </span>
+                          ) : null}
                         </div>
                         <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
                           {formatMoney(goal.savedAmount, goal.currency)} of{" "}
@@ -1257,16 +1269,30 @@ export default function PlanningPage() {
                       </div>
                     </div>
 
-                    <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${row.progressPercentage}%` }}
-                        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                        className={cn(
-                          "h-full rounded-full",
-                          row.isCompleted ? "bg-[var(--success)]" : "bg-[var(--accent)]"
-                        )}
-                      />
+                    <div className="space-y-1.5">
+                      <div className="h-2.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${row.progressPercentage}%` }}
+                          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                          className={cn(
+                            "h-full rounded-full",
+                            row.isCompleted ? "bg-[#C0EF00]" : "bg-[#935FF0]"
+                          )}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] font-semibold tabular-nums text-[var(--text-muted)]">
+                        {[25, 50, 75, 100].map((m) => (
+                          <span
+                            key={m}
+                            className={cn(
+                              row.progressPercentage >= m && "text-[#C0EF00]"
+                            )}
+                          >
+                            {m}%
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
                     {isContributing && (
