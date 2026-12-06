@@ -434,7 +434,7 @@ export default function WalletHomePage() {
                     <button
                       type="button"
                       onClick={() => setTransferOpen(true)}
-                      className="inline-flex items-center justify-center gap-1 min-h-[44px] rounded-full bg-[#161618]/8 hover:bg-[#161618]/14 active:scale-[0.98] px-3.5 text-xs sm:text-sm font-semibold text-[#161618] transition-colors whitespace-nowrap"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 min-h-[44px] rounded-full bg-[#161618]/8 hover:bg-[#161618]/14 active:scale-[0.98] px-4 text-xs sm:text-sm font-semibold text-[#161618] transition-colors whitespace-nowrap"
                     >
                       <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Transfer</span>
